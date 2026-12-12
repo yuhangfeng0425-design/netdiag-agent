@@ -1,6 +1,6 @@
 # NetDiag Agent — 系统架构与技术设计
 
-S1 已通过验收。第 4 节是已实现的 C 解析接口，S2–S8 保持 TODO。其余模块按设计基线描述。接口调整需同步测试和文档，不改变冻结功能范围。
+S1 已通过验收。第 4 节是已实现的 C 解析接口，S2.1 数据导入已通过独立审核和负责人验收，范围限于第 4.3 节及测试计划所列验证。S2.2–S2.7 和 S3–S8 未实现。其余模块按设计基线描述。接口调整需同步测试和文档，不改变冻结功能范围。
 
 ## 1. 技术选型
 WSL2 Ubuntu（先验证 network namespace/netem；不支持则使用独立 Linux VM），C11/GCC/Make、GDB、ASan/UBSan；Python 3.11+、venv、pytest、Streamlit；Wireshark/tshark 作参考验证、tcpdump 生成授权实验 PCAP、iproute2/netem/iperf3 作实验工具。核心报文解析不依赖 libpcap、Scapy 或 tshark。LLM 使用支持原生工具调用的 OpenAI 或 DeepSeek API，由配置选择，首版只需一种真实提供方；不引入 LangChain 等框架。模型版本与依赖在实际实现时记录。
@@ -55,6 +55,29 @@ docs/            公开设计文档
 - UDP Length 包含至少 8 字节首部（[RFC 768](https://www.rfc-editor.org/rfc/rfc768.html)）。小于 8 或超过未分片 IP 声明数据长度为 malformed。相等时正常检查首部和截短。合法下限以上但小于 IP 数据长度时可能存在 [RFC 9868 §7–8](https://www.rfc-editor.org/rfc/rfc9868.html#section-7) 所述 surplus area。完整捕获标记 unsupported，缺少 IP 声明范围内字节标记 truncated，两者均不输出端口，不验证或解码 UDP Options。若长度字段已捕获，明确非法的长度优先于截短。Ethernet padding 不参与比较。
 - ICMPv4 保守要求至少 8 字节，仅读取 icmp_type、icmp_code，不输出端口，不深入内嵌原始报文。
 - 传输层首部不完整（含 TCP options）或已发现结构错误时，传输层字段全部为 null。头部完整而仅数据截短时保留可信头字段，tcp_payload_len 置 null。不校验 checksum、选项内容或 FCS，不解析应用载荷。
+
+### 4.3 Python 导入边界（S2.1）
+
+Linux/WSL，Python 3.11+，依赖 procfs 和本地普通文件。`analyzer.load_capture(path: Path, *, limits: ParserLimits) -> Capture` 仅返回完整的不可变 records 元组。`validate_record(obj: object, expected_id: int) -> PacketRecord` 处理单个已解码对象，原始 JSON 重复键在解码时检查。PacketRecord 保留 S1 的全部 23 键、文件顺序、整数纳秒、零和 null。流、TCP 及 RTT 仍属后续设计。
+
+父进程只读非阻塞打开输入，fstat 检查普通文件，必要时将描述符移至 3 以上。仅传递指定 FD。通过固定解释器和启动文件以 -I -S -B、参数数组、独立会话、DEVNULL stdin 和最小环境启动，无 shell 或 preexec_fn。启动文件复核预算并设置子进程限制，成功后 execve 固定 build/packet_parser，使用 --input /proc/self/fd/N。配置或执行失败退出 125。项目安装目录和 Python 解释器属于可信边界，不能由不可信调用方写入。生产接口无程序选择参数。
+
+| ParserLimits | 最小值 | 默认值及硬上限 |
+|---|---:|---:|
+| wall_seconds | 大于 0 的有限数 | 30 秒 |
+| cpu_soft / cpu_hard | 各 1 秒，软不超过硬 | 20 / 25 秒 |
+| address_bytes | 16 MiB | 256 MiB |
+| stdout_bytes / stderr_bytes | 各 1 B | 64 MiB / 64 KiB |
+| line_bytes | 1 B | 4096 B，不含 LF |
+| max_records | 1 | 100000 |
+| nofile | 8 | 32 |
+| chunk_bytes | 1 B | 64 KiB |
+
+除墙钟外均为严格整数，禁止 bool。子进程禁用 core。双管道非阻塞轮询，按字节累计，先判限再处理。stderr 只暂留前 129 字节用于已知诊断匹配。单调截止时间覆盖导入、校验和退出等待，超时失败。内核阻塞调用本身无法由此硬中断。子进程退出后先用 waitid 保留其进程标识，清理时向独立进程组发 SIGKILL 后回收直接子进程，回收最多额外等待 1 秒。调用进程须保留常规子进程等待语义。该方案不能隔离主动逃离进程组的程序，也不能保证不可中断内核等待中的进程立即消失。
+
+严格 UTF-8 和逐行 LF，拒绝空行、尾随内容、嵌套、重复或错误键集合、浮点和非有限值。检查类型、取值范围、连续编号、长度、地址、分片、状态和字段分组。保留时间倒退及合法异常报文。只检查可见字段，不重建 IHL、FCS、SnapLen、TCP options 或校验和。双 EOF、正常退出 0、预算及 Schema 校验全部通过后，要求同一 FD 前后的大小、mtime_ns、ctime_ns 一致，且文件长度等于 24 + Σ(16 + captured_len)。空批次仅接受成功解析的 24 字节头。该检查能发现记录遗漏和部分输入变化，不能证明内容未被修改。
+
+失败整体丢弃。SchemaError 表示记录或分帧异常。ParserError.reason 区分输入、格式、启动、运行、信号、超时、各项超限和完整性错误。退出 2 仅对完整匹配的已知诊断细分，否则为 input_or_format。子进程返回码可用时由 returncode 保留，信号以负值表示，不根据 SIGKILL 推断内存不足。父进程以记录数、输出和缓冲区控制数据结构规模，未对父进程施加 RLIMIT_AS。该预算独立于 50 MiB 上传限制。POSIX 限制不能提供完整沙箱。导入仅运行普通构建。Sanitizer 通过原有独立构建执行，避免与地址空间上限冲突。
 
 ## 5. Python 分析规则
 - 双向流键：协议 + 排序后的 IP/port 端点对；保留方向，ICMP 不伪造端口，必要时仅单独统计。对 TCP 多次连接用 SYN/结束状态切分，不能确定时标注歧义。

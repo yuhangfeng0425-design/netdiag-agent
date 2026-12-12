@@ -2,7 +2,7 @@
 
 **AI-Powered Network Diagnostics for SD-WAN**
 
-**S1 PASS · Classic PCAP parser accepted** · V1.0 remains in development. Stages S2–S8 are TODO.
+**S1 PASS · Classic PCAP parser accepted** · V1.0 remains in development. S2.1 import passed independent review. Flow and TCP analysis and stages S3–S8 remain pending.
 
 An independent engineering prototype combining a C/Linux packet parser, network diagnostics and an evidence-driven AI agent for enterprise WAN troubleshooting. It is not a production SD-WAN controller and is not affiliated with a network vendor.
 
@@ -51,6 +51,27 @@ Packet status applies to each record independently.
 For the fragment, flag and length conventions see [protocol field semantics](docs/ARCHITECTURE.md#41-报文边界与字段口径).
 
 Diagnostics go to standard error. Exit code 0 means the entire file was processed, 2 indicates an argument, input or format error, and 3 indicates a runtime failure. **Discard all output on any nonzero exit.** A late error may leave partial NDJSON on stdout. Downstream consumers must verify the process exit status before using any records for diagnosis.
+
+### Python import (S2.1, accepted)
+
+On Linux/WSL with Python 3.11+ and procfs, build the normal parser with `make` and generate the synthetic example above. From the repository root run the following in Python.
+
+```python
+from pathlib import Path
+from analyzer import ParserLimits, load_capture
+
+capture = load_capture(Path("build/record-fixtures/multiple.pcap"), limits=ParserLimits())
+print(len(capture.records))  # 3
+```
+
+The importer returns an immutable batch only after successful process exit, both pipe EOFs, strict v1 validation and file consistency checks. A header-only capture returns an empty tuple. Handle `ParserError` (reason and optional returncode) and `SchemaError` as whole-import failures. Invalid budgets raise `ValueError`. The defaults cap imports at 100,000 records, 64 MiB of stdout and 30 seconds. See the [resource and integrity limits](docs/ARCHITECTURE.md#43-python-导入边界s21) for details. The trusted parser and Python installation must be protected against modification.
+
+Local and independent runs each passed 260 importer tests and 261 CLI regression tests. See the [test plan](docs/TEST_PLAN.md) for the separate synthetic compatibility check. Flow statistics, TCP inference and RTT analysis are pending. To run the importer tests with the existing pytest environment, use these commands.
+
+```bash
+make build/packet_parser build/test_cli_faults
+.venv/bin/python -m pytest -q tests/test_analyzer_schema.py tests/test_analyzer_importer.py
+```
 
 ### Tests
 

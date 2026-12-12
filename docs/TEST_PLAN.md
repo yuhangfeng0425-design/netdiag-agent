@@ -2,6 +2,28 @@
 
 表中指标为验收目标。测试报告须记录命令、版本、样本、实际结果和失败。
 
+## S2.1 导入验收 · 2026-12-13 · PASS
+
+Codex 本地环境为 Linux/WSL，Python 3.12.3、pytest 9.2.0，项目根目录执行。仅覆盖 R03 / T04 的导入前置部分。S2、R03 和 T04 尚未验收。
+
+| 命令 | 实测 | 退出码 |
+|---|---|---:|
+| `make build/packet_parser build/test_cli_faults` | 两目标已是最新 | 0 |
+| `.venv/bin/python -m pytest -q tests/test_analyzer_schema.py` | 183 passed | 0 |
+| `.venv/bin/python -m pytest -q tests/test_analyzer_importer.py` | 77 passed | 0 |
+| `.venv/bin/python -m pytest -q tests/test_analyzer_schema.py tests/test_analyzer_importer.py` | 260 passed | 0 |
+| `make test-cli` | 261 passed，S1 CLI 和协议回归 | 0 |
+
+联合 260 项包含两组单测。真实 C 到 Python 的四个格式用例各按 6 种 link 元数据分组，复用 78 个网络层、98 个传输层、26 个审核回归预期，共核对 808 条记录的 23 字段及类型。数据全部在临时目录合成。另测 51 MiB 稀疏载荷输入、空捕获、迟发损坏、绑定 FD、时间倒退和异常路径。测试专用 C 故障程序由测试直接调用，覆盖读取、分配和关闭错误。独立替身覆盖双管道压力、预算边界、CPU 信号、文件变化、异常退出、残留后代和 FD 回收。替身不代表真实 C 故障发生率。
+
+追加的 3 项回归最初均失败。已修复关闭 stdin 导致的 FD 冲突、半行遮蔽退出 3、启动文件缺失被归为输入错误。定向复测 3 项通过，已计入上述 77 项。
+
+独立 Python 进程以默认预算读入 100000 条合成 TCP 记录，文件 7000024 字节，perf_counter 耗时 3.380512 秒。Linux getrusage(RUSAGE_SELF).ru_maxrss 从导入前高水位 15660 KiB 升至 96172 KiB。该值包含 Python 解释器，不含子进程，不能作为其他输入的内存保证。此次使用普通 C 构建，未复跑 S1 全套检测或 tshark 对照。未验证真实流量、流聚合、TCP 推断及 RTT。
+
+据负责人转达，ChatGPT 在独立 Linux 环境使用 GCC 14.2.0、Python 3.13.5、pytest 9.0.2，调整解压副本时间戳以消除 GNU Make 时钟偏差警告后，严格重建两个目标，无编译器警告。导入 260/260（5.61 秒）、CLI 回归 261/261（2.26 秒），指定复现命令全部退出 0。与 Codex 本地结果分列，F01–F06 审核通过。
+
+独立额外合成兼容性检查使用种子 20261213，12000 条全部导入，malformed 3973、unsupported 4784、truncated 3078、ok 165。未计入 pytest，未作独立协议真值对照。独立 100000 条、7000024 字节测量为 2.820586 秒，父进程 RSS 高水位 96004 至 176004 KiB，增量 80000 KiB。复测 3.221576 秒，增量 80128 KiB。独立审核未核对完整历史 Git 树，未重跑完整 Sanitizer 或 tshark 验收，未验证真实流量。
+
 ## S1 最终验收 · 2026-12-13
 
 | 范围 | 状态 | 验收依据 |
@@ -10,7 +32,7 @@
 | R01、T01 | PASS | 经典 PCAP 读取、异常输入处理、23 字段 NDJSON、退出状态与故障路径 |
 | R02、T02 | PASS | 支持的协议头、已知样本及 WSL 上的 tshark 字段对照 |
 | T03 | PASS | 两个环境严格编译零警告，测试集内 ASan、UBSan 及泄漏检测无报错 |
-| S2–S8 | TODO | 未纳入 S1 验收 |
+| S2–S8 | 未纳入 | S1 验收仅覆盖上列范围 |
 
 独立审核环境使用 GCC 14.2.0、Python 3.13.5、pytest 9.0.2，以 Makefile 的 `PYTHON` 参数指定解释器。普通与完整检测各通过相同的 350 项，退出码均为 0。检测构建额外使用 `-no-pie`，保留 `detect_leaks=1`。未修改源码、测试或 Makefile。该环境缺少 tshark，只审核了比较脚本及结果文件。下方 1,376 项字段匹配来自 WSL 实测，不计作第二次差分验证。
 
