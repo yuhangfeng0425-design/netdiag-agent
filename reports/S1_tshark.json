@@ -1,0 +1,148 @@
+{
+  "tshark": "TShark (Wireshark) 4.2.2 (Git v4.2.2 packaged as 4.2.2-1.1build3).",
+  "formats": [
+    {
+      "format": "le-us-plain",
+      "offset_scale": 8
+    },
+    {
+      "format": "le-us-fcs",
+      "offset_scale": 8
+    },
+    {
+      "format": "le-ns-plain",
+      "offset_scale": 8
+    },
+    {
+      "format": "le-ns-fcs",
+      "offset_scale": 8
+    },
+    {
+      "format": "be-us-plain",
+      "offset_scale": 8
+    },
+    {
+      "format": "be-us-fcs",
+      "offset_scale": 8
+    },
+    {
+      "format": "be-ns-plain",
+      "offset_scale": 8
+    },
+    {
+      "format": "be-ns-fcs",
+      "offset_scale": 8
+    }
+  ],
+  "samples": [
+    "tcp-padded",
+    "tcp-data",
+    "ip-tcp-options",
+    "udp",
+    "udp-padded",
+    "icmp",
+    "first",
+    "middle",
+    "last",
+    "tcp-data-cut",
+    "tcp-header-cut"
+  ],
+  "records": 88,
+  "compared": 1376,
+  "matched": 1376,
+  "percent": 100.0,
+  "by_field": {
+    "packet_id": {
+      "compared": 88,
+      "matched": 88
+    },
+    "ts_ns": {
+      "compared": 88,
+      "matched": 88
+    },
+    "captured_len": {
+      "compared": 88,
+      "matched": 88
+    },
+    "original_len": {
+      "compared": 88,
+      "matched": 88
+    },
+    "dst_mac": {
+      "compared": 88,
+      "matched": 88
+    },
+    "src_mac": {
+      "compared": 88,
+      "matched": 88
+    },
+    "ethertype": {
+      "compared": 88,
+      "matched": 88
+    },
+    "src_ip": {
+      "compared": 88,
+      "matched": 88
+    },
+    "dst_ip": {
+      "compared": 88,
+      "matched": 88
+    },
+    "ip_proto": {
+      "compared": 88,
+      "matched": 88
+    },
+    "ip_id": {
+      "compared": 88,
+      "matched": 88
+    },
+    "fragment_offset": {
+      "compared": 88,
+      "matched": 88
+    },
+    "more_fragments": {
+      "compared": 88,
+      "matched": 88
+    },
+    "src_port": {
+      "compared": 48,
+      "matched": 48
+    },
+    "dst_port": {
+      "compared": 48,
+      "matched": 48
+    },
+    "tcp_seq": {
+      "compared": 32,
+      "matched": 32
+    },
+    "tcp_ack": {
+      "compared": 32,
+      "matched": 32
+    },
+    "tcp_flags": {
+      "compared": 32,
+      "matched": 32
+    },
+    "tcp_payload_len": {
+      "compared": 24,
+      "matched": 24
+    },
+    "icmp_type": {
+      "compared": 8,
+      "matched": 8
+    },
+    "icmp_code": {
+      "compared": 8,
+      "matched": 8
+    }
+  },
+  "excluded": {
+    "project_schema_and_status": 176,
+    "not_applicable": 368,
+    "fragment_ports": 48,
+    "truncated_tcp_payload_length": 8,
+    "incomplete_tcp_header": 48
+  },
+  "failures": []
+}

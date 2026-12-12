@@ -1,6 +1,6 @@
 # NetDiag Agent — 系统架构与技术设计
 
-状态：待实现的设计基线；接口调整需同步测试和文档，不改变冻结功能范围。
+S1 已通过验收。第 4 节是已实现的 C 解析接口，S2–S8 保持 TODO。其余模块按设计基线描述。接口调整需同步测试和文档，不改变冻结功能范围。
 
 ## 1. 技术选型
 WSL2 Ubuntu（先验证 network namespace/netem；不支持则使用独立 Linux VM），C11/GCC/Make、GDB、ASan/UBSan；Python 3.11+、venv、pytest、Streamlit；Wireshark/tshark 作参考验证、tcpdump 生成授权实验 PCAP、iproute2/netem/iperf3 作实验工具。核心报文解析不依赖 libpcap、Scapy 或 tshark。LLM 使用支持原生工具调用的 OpenAI 或 DeepSeek API，由配置选择，首版只需一种真实提供方；不引入 LangChain 等框架。模型版本与依赖在实际实现时记录。
@@ -21,7 +21,7 @@ flowchart TD
  I --> J
 ```
 
-## 3. 拟建目录（当前文档包不含实现代码）
+## 3. 目录规划
 ```text
 src/             C 解析及探测
 analyzer/        Python 数据导入、流分析、链路指标
@@ -35,9 +35,26 @@ docs/            公开设计文档
 ```
 
 ## 4. C 解析接口
-`build/packet_parser --input FILE`：stdout 仅 NDJSON；stderr 诊断；退出码 0=有效文件（可含被标记的非支持报文），2=输入/格式错误，3=运行错误。遇文件记录结构损坏，退出非零且 Python 不使用部分输出生成正式诊断；不支持的单个协议可跳过并计数。
+`build/packet_parser --input FILE`：stdout 仅 NDJSON；stderr 诊断；退出码 0=有效文件（可含被标记的非支持报文），2=输入/格式错误，3=运行错误。每条完整记录输出一行，包括不支持或异常的报文。下游 Python 层仅在进程正常退出且退出码为 0 后使用 NDJSON。失败时丢弃全部输出，即使此前已产生完整行。
 
-每条记录包含 schema_version=1、packet_id（从1起）、ts_ns（整数）、captured_len、original_len、src_mac/dst_mac（本地可选）、ethertype、src_ip/dst_ip、ip_proto、ip_id、fragment_offset、more_fragments、src_port/dst_port、tcp_seq/tcp_ack/tcp_flags（整数）、tcp_payload_len、icmp_type/code、parse_status。不可用字段为 null，时间戳不使用浮点数。记录仅存元数据，不输出载荷。状态：ok、unsupported、truncated、malformed；文件级错误单独处理。大小端显式逐字节读取；验证每层头长度、IP total length、UDP length；不读取 padding 为载荷；分片不参与 TCP 推断；为每项错误添加测试。
+每条记录包含 schema_version=1、packet_id（从1起）、ts_ns（整数）、captured_len、original_len、src_mac/dst_mac（本地可选）、ethertype、src_ip/dst_ip、ip_proto、ip_id、fragment_offset、more_fragments、src_port/dst_port、tcp_seq/tcp_ack/tcp_flags（整数）、tcp_payload_len、icmp_type、icmp_code、parse_status。不可用字段为 null，时间戳不使用浮点数。记录仅存元数据，不输出载荷。状态：ok、unsupported、truncated、malformed；文件级错误单独处理。大小端显式逐字节读取；验证每层头长度、IP total length、UDP length；不读取 padding 为载荷；分片不参与 TCP 推断；为每项错误添加测试。
+
+### 4.1 报文边界与字段口径
+
+- MAC 使用小写、冒号分隔的十六进制字符串。Ethernet II 的 EtherType 是大于等于 1536 的整数。0–1500 为长度字段，1501–1535 保留，两者均仅保留 MAC，ethertype 置 null，状态为 unsupported。ARP、IPv6、VLAN 等只输出外层 Ethernet II 字段。
+- FCS 未声明时不猜测或扣减。声明 0 或 4 字节时，帧可用长度为 `min(captured_len, original_len - fcs_bytes)`，先检查原始帧至少容纳 14 字节和声明的 FCS。其他已声明长度按异常 Ethernet 帧处理，标记 malformed 并留空协议字段。无 FCS 校验。
+- IPv4 地址为点分十进制，ip_id、ip_proto 为整数，fragment_offset 为字节偏移（低 13 位乘 8），more_fragments 为布尔值。MF 或非零偏移均不推断传输层、不重组。只按 IHL 跳过 options，IP 结束位置由 Total Length 限定，排除 padding。完整且结构可信的 IPv4 基础头字段在后续截断时保留。
+- 按 [RFC 791](https://www.rfc-editor.org/rfc/rfc791.html) 校验 IPv4 保留位为零，MF 置位时声明数据长度（Total Length 减首部字节数）须为 8 的倍数。按 [RFC 6274 §3.7](https://www.rfc-editor.org/rfc/rfc6274.html#section-3.7) 进行单片初筛，要求字节偏移加当前 Total Length 不超过 65535，包含当前首部空间。不关联首片，无法证明含不同选项的整份数据报一定可重组。
+- [RFC 6864](https://www.rfc-editor.org/rfc/rfc6864.html) 说明 DF 也可禁止已有分片继续分片，[RFC 6274 §3.6](https://www.rfc-editor.org/rfc/rfc6274.html#section-3.6) 记录了 DF 与 MF 并存的实际情况。因此 DF 单独置位不影响正常解析，DF 与 MF 或非零偏移并存仍按分片处理，不据此断言分片过程违规。确定的保留位、对齐和范围错误优先标记 malformed。
+- 在已识别层，已证实的结构矛盾或原始长度不足为 malformed，仅捕获不足为 truncated；不支持的协议或分片为 unsupported，不再深入解析。完整支持且通过所列结构检查为 ok。缺少 IP 末尾之后的 padding 或 FCS 不影响完整 IP 包状态。报文状态独立于文件结构错误。部分输出只有进程退出 0 时才可用于诊断。
+
+### 4.2 传输层字段口径
+
+- 仅处理未分片的 IPv4。传输层声明长度为 Total Length 减去 IHL 字节数。可用字节取声明长度与实际剩余捕获长度的较小值。即使截短，已经可证实的非法长度仍优先判为 malformed。
+- TCP 首部至少 20 字节，Data Offset 按 4 字节计，必须落在声明长度以内。tcp_seq 和 tcp_ack 为线上无符号 32 位原值。tcp_flags 为 TCP 偏移 12 的网络序 16 位值与 `0x01ff` 按位与，低位到高位依次为 FIN、SYN、RST、PSH、ACK、URG、ECE、CWR、AE（历史 NS 位），不含其余保留位。完整 TCP 报文的 tcp_payload_len 为传输层声明长度减 TCP 首部字节数。
+- UDP Length 包含至少 8 字节首部（[RFC 768](https://www.rfc-editor.org/rfc/rfc768.html)）。小于 8 或超过未分片 IP 声明数据长度为 malformed。相等时正常检查首部和截短。合法下限以上但小于 IP 数据长度时可能存在 [RFC 9868 §7–8](https://www.rfc-editor.org/rfc/rfc9868.html#section-7) 所述 surplus area。完整捕获标记 unsupported，缺少 IP 声明范围内字节标记 truncated，两者均不输出端口，不验证或解码 UDP Options。若长度字段已捕获，明确非法的长度优先于截短。Ethernet padding 不参与比较。
+- ICMPv4 保守要求至少 8 字节，仅读取 icmp_type、icmp_code，不输出端口，不深入内嵌原始报文。
+- 传输层首部不完整（含 TCP options）或已发现结构错误时，传输层字段全部为 null。头部完整而仅数据截短时保留可信头字段，tcp_payload_len 置 null。不校验 checksum、选项内容或 FCS，不解析应用载荷。
 
 ## 5. Python 分析规则
 - 双向流键：协议 + 排序后的 IP/port 端点对；保留方向，ICMP 不伪造端口，必要时仅单独统计。对 TCP 多次连接用 SYN/结束状态切分，不能确定时标注歧义。

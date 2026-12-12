@@ -38,14 +38,15 @@ test-record: build/test_pcap_record
 test-record-sanitize: build/test_pcap_record_sanitize
 	ASAN_OPTIONS=detect_leaks=1 RECORD_DRIVER=$< $(RECORD_TEST)
 
-CLI_SRC = src/main.c src/pcap_reader.c
-CLI_TEST = $(PYTHON) -m pytest -q tests/test_packet_parser.py
+CLI_SRC = src/main.c src/pcap_reader.c src/protocol_parser.c
+CLI_HEADERS = src/pcap_reader.h src/protocol_parser.h
+CLI_TEST = $(PYTHON) -m pytest -q tests/test_packet_parser.py tests/test_protocol_parser.py
 
-build/packet_parser build/packet_parser_sanitize: $(CLI_SRC) src/pcap_reader.h Makefile
+build/packet_parser build/packet_parser_sanitize: $(CLI_SRC) $(CLI_HEADERS) Makefile
 	mkdir -p build
 	$(CC) $(WARN) $(DEBUG) $(EXTRA_FLAGS) -Isrc $(CLI_SRC) -o $@
 
-build/test_cli_faults build/test_cli_faults_sanitize: $(CLI_SRC) tests/cli_faults.c src/pcap_reader.h Makefile
+build/test_cli_faults build/test_cli_faults_sanitize: $(CLI_SRC) tests/cli_faults.c $(CLI_HEADERS) Makefile
 	mkdir -p build
 	$(CC) $(WARN) $(DEBUG) $(EXTRA_FLAGS) -Isrc $(CLI_SRC) tests/cli_faults.c \
 		-Wl,--wrap=malloc,--wrap=fdopen,--wrap=fclose -o $@
@@ -59,3 +60,7 @@ test-cli-sanitize: build/packet_parser_sanitize build/test_cli_faults_sanitize
 
 test: test-header test-record test-cli
 test-sanitize: test-header-sanitize test-record-sanitize test-cli-sanitize
+
+.PHONY: compare-tshark
+compare-tshark: build/packet_parser
+	$(PYTHON) scripts/compare_tshark.py

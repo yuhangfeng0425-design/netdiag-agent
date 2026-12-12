@@ -41,7 +41,8 @@ def unique_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return dict(pairs)
 
 
-def check_lines(data: bytes, expected: list[tuple[int, int, int]]) -> None:
+def check_lines(data: bytes, expected: list[tuple[int, int, int]],
+                ethernet: dict[str, object] | None = None) -> None:
     lines = data.split(b"\n")
     assert lines.pop() == b""
     assert len(lines) == len(expected)
@@ -49,8 +50,16 @@ def check_lines(data: bytes, expected: list[tuple[int, int, int]]) -> None:
         row = json.loads(line.decode("utf-8"), object_pairs_hook=unique_keys)
         numeric = {"schema_version": 1, "packet_id": packet_id, "ts_ns": ts,
                    "captured_len": cap, "original_len": orig}
-        assert row == {**numeric, **dict.fromkeys(PROTOCOL_KEYS),
-                       "parse_status": "unsupported"}
+        # Original fixtures use a byte ramp, a sparse zero frame or a literal marker.
+        fields: dict[str, object] = dict.fromkeys(PROTOCOL_KEYS)
+        if cap < 14:
+            status = "malformed" if orig < 14 else "truncated"
+        else:
+            status = "unsupported"
+            fields.update(ethernet or {"dst_mac": "00:01:02:03:04:05",
+                                       "src_mac": "06:07:08:09:0a:0b",
+                                       "ethertype": 3085})
+        assert row == {**numeric, **fields, "parse_status": status}
         assert all(type(row[key]) is int for key in numeric)
 
 
@@ -141,7 +150,9 @@ def test_payload_private(inputs: Path, tmp_path: Path) -> None:
     result = invoke("--input", path)
     assert result.returncode == 0 and not result.stderr
     assert marker not in result.stdout
-    check_lines(result.stdout, [(1000000000, len(marker), 90)])
+    check_lines(result.stdout, [(1000000000, len(marker), 90)],
+                {"dst_mac": "53:59:4e:54:48:45", "src_mac": "54:49:43:5f:50:52",
+                 "ethertype": 18774})
 
 
 def test_local_file_over_upload_limit(inputs: Path, tmp_path: Path) -> None:
@@ -156,7 +167,8 @@ def test_local_file_over_upload_limit(inputs: Path, tmp_path: Path) -> None:
         stream.truncate()
     result = invoke("--input", path)
     assert result.returncode == 0 and not result.stderr
-    check_lines(result.stdout, [(i * 10**9, size, size) for i in range(51)])
+    check_lines(result.stdout, [(i * 10**9, size, size) for i in range(51)],
+                {"src_mac": "00:00:00:00:00:00", "dst_mac": "00:00:00:00:00:00"})
 
 
 @pytest.mark.parametrize(("fault", "message"), [
