@@ -2,7 +2,7 @@
 
 **AI-Powered Network Diagnostics for SD-WAN**
 
-**S1 PASS · Classic PCAP parser accepted** · V1.0 remains in development. S2.1 import passed independent review. S2.2 evidence lookup and eligibility passed independent review. Flow and TCP analysis and stages S3–S8 remain pending.
+**S1 PASS · Classic PCAP parser accepted** · V1.0 remains in development. S2.1 import passed independent review. S2.2 evidence lookup and eligibility passed independent review. S2.3 flow statistics passed review. S2.4 connection fixes, S2.5 TCP indicators and S2.6 passive RTT estimates passed independent review (496 Analyzer tests, 261 CLI tests). S2 acceptance and S3–S8 remain pending.
 
 An independent engineering prototype combining a C/Linux packet parser, network diagnostics and an evidence-driven AI agent for enterprise WAN troubleshooting. It is not a production SD-WAN controller and is not affiliated with a network vendor.
 
@@ -10,7 +10,6 @@ An independent engineering prototype combining a C/Linux packet parser, network 
 The C11 parser reads classic PCAP files and decodes Ethernet II, IPv4, TCP, UDP and ICMP headers. S1.1–S1.6, R01–R02 and T01–T03 passed within the [documented test scope](docs/TEST_PLAN.md).
 
 ## Planned capabilities
-- Flow statistics, TCP anomaly indicators and RTT estimation.
 - Controlled Linux socket probing, network fault simulation and multi-link quality assessment.
 - Read-only LLM tool calling, traceable evidence, privacy-aware diagnostics and Streamlit UI.
 - Reproducible tests and baseline-versus-agent evaluation.
@@ -66,7 +65,7 @@ print(len(capture.records))  # 3
 
 The importer returns an immutable batch only after successful process exit, both pipe EOFs, strict v1 validation and file consistency checks. A header-only capture returns an empty tuple. Handle `ParserError` (reason and optional returncode) and `SchemaError` as whole-import failures. Invalid budgets raise `ValueError`. The defaults cap imports at 100,000 records, 64 MiB of stdout and 30 seconds. See the [resource and integrity limits](docs/ARCHITECTURE.md#43-python-导入边界s21) for details. The trusted parser and Python installation must be protected against modification.
 
-Local and independent runs each passed 260 importer tests and 261 CLI regression tests. See the [test plan](docs/TEST_PLAN.md) for the separate synthetic compatibility check. Flow statistics, TCP inference and RTT analysis are pending. To run the importer tests with the existing pytest environment, use these commands.
+Local and independent runs each passed 260 importer tests and 261 CLI regression tests. See the [test plan](docs/TEST_PLAN.md) for the separate synthetic compatibility check. To run the importer tests with the existing pytest environment, use these commands.
 
 ```bash
 make build/packet_parser build/test_cli_faults
@@ -87,6 +86,44 @@ print(eligibility.flow_eligible, eligibility.flow_exclusion)  # False malformed
 ```
 
 Every imported record remains available, including fragments and malformed records. Eligibility describes which records later analysis may use. A TCP candidate alone establishes no event or RTT. Run `.venv/bin/python -m pytest -q tests/test_analyzer_evidence.py` after building the parser.
+
+### Bidirectional flows (S2.3, accepted)
+
+`build_flows(capture)` from `analyzer` groups TCP and UDP by protocol and numeric IPv4/port endpoint pairs. The result keeps direction and packet IDs in file order. ICMP has separate address-only groups. Throughput uses captured frame bits over the observed time span. A zero span yields `None`. See the [architecture](docs/ARCHITECTURE.md) for exclusions and evidence scope.
+
+Run `.venv/bin/python -m pytest -q tests/test_analyzer_flows.py` after building the parser.
+
+### TCP connection observations (S2.4, accepted)
+
+```python
+from analyzer import build_flows, split_connections
+
+flows = build_flows(capture)
+observations = split_connections(flows)
+```
+
+Use the bound flow table from a single import. TCP events follow file order. Events with no connection key retain a packet ID and a reason. A missing handshake can reflect the start of a capture. A reset flag alone cannot establish how the peer handled it. Only two independently acknowledged FINs produce a complete close observation.
+
+Run `.venv/bin/python -m pytest -q tests/test_analyzer_connections.py` after building the parser. The flow and connection tests include synthetic workloads of 100,000 records each.
+
+### TCP sequence and ACK observations (S2.5, accepted)
+
+`analyze_tcp(observations)` consumes the connection table above. Each analysis separates sequence-consuming events from reverse ACK observations. The original records remain available through `result.connections.flows.index.lookup(packet_id)` on the returned result. Counter categories can overlap. A forward gap alone gives no loss measurement. Candidate repeats, retransmissions and duplicate ACKs remain ambiguous without payload, window and option data.
+
+Run `.venv/bin/python -m pytest -q tests/test_analyzer_sequence.py tests/test_analyzer_tcp.py` for the dedicated tests.
+
+### Passive RTT samples (S2.6, accepted)
+
+```python
+from analyzer import analyze_tcp, estimate_rtt
+
+tcp = analyze_tcp(observations)
+rtt = estimate_rtt(tcp)
+```
+
+Each sample links one data segment to a later reverse pure ACK that advances over exactly that interval. The estimator excludes overlapping sends before confirmation, uncertain ownership, control segments and nonpositive time deltas. Capture location, clock quality and delayed ACKs affect the observed interval. Connection summaries use integer nanoseconds and an exact fractional mean. With no samples, count is zero and all three metrics are `None`. See `rtt.exclusion_counts` for decision counts.
+
+Run `.venv/bin/python -m pytest -q tests/test_analyzer_rtt.py` after building the parser.
 
 ### Tests
 
