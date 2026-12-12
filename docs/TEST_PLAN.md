@@ -2,6 +2,25 @@
 
 表中指标为验收目标。测试报告须记录命令、版本、样本、实际结果和失败。
 
+## S2.2 资格分类与本地证据 · 2026-12-13 · PASS
+
+Codex 在 Linux/WSL 使用 Python 3.12.3、pytest 9.2.0 完成本地自测。S2.1 已验收。本节只覆盖 R03 / T04 前置部分，S2、R03、T04 尚未整体验收。
+
+| 命令 | 实测 | 退出码 |
+|---|---|---:|
+| `make build/packet_parser build/test_cli_faults` | 两目标已是最新 | 0 |
+| `.venv/bin/python -m pytest -q tests/test_analyzer_evidence.py` | 92 passed，0.95 秒 | 0 |
+| `.venv/bin/python -m pytest -q tests/test_analyzer_schema.py tests/test_analyzer_importer.py tests/test_analyzer_evidence.py` | 352 passed，6.12 秒 | 0 |
+| `make test-cli` | 261 passed，1.03 秒 | 0 |
+
+联合 352 项含原导入 260 项和本次 92 项。35 个手工标注的 S1 合成场景经真实 CLI、S2.1 导入、索引回查及分类，核对三项资格及对应排除码。另测零字段、头与数据截短、分片、UDP surplus、重复记录、时间回退、跨捕获同号、严格编号、不可变对象和空批次。人工构造不一致模型仅用于防御性测试。没有双向流、连接、序号、异常或 RTT 分析结果。
+
+独立测量使用 7000024 字节合成 TCP 文件，默认导入 100000 条后才启动计时。perf_counter 测得构建 0.013815314 秒，依次回查 1、50000、100000、42、99999 各 20000 次并核对原对象身份共 0.012158289 秒。另一次构建单独启用 tracemalloc，结束时存活 40 B，峰值 216 B，sys.getsizeof 索引浅大小 40 B。数字不含既有 Capture 和导入分配，不代表进程 RSS 或跨环境性能承诺。
+
+据负责人转达，ChatGPT 独立环境为 Linux、GCC 14.2.0、Python 3.13.5、pytest 9.0.2。两目标严格重建无编译器或时钟偏差警告。证据组 92/92（1.00 秒），联合 352/352（6.61 秒），CLI 261/261（2.21 秒），指定命令退出 0。10 万条构建 17.154583 ms，5 个代表编号重复回查共 10 万次含身份验证 13.073863 ms。索引浅大小、追踪峰值、存活分配分别为 40、216、40 B。
+
+独立额外检查复用 S1 的 202 个已知协议样本。临时脚本首次因 SnapLen 不足失败，修正脚本后全部符合由预设字段和状态推导的资格，未修改产品。基础归流 31、ICMP 统计 2、TCP 候选 24，资格可重叠。部分样本与既有用例重叠，不增加 pytest 数。未重做完整 S1 Sanitizer 或 tshark 验收，未直接核验本地提交对象或远端状态。
+
 ## S2.1 导入验收 · 2026-12-13 · PASS
 
 Codex 本地环境为 Linux/WSL，Python 3.12.3、pytest 9.2.0，项目根目录执行。仅覆盖 R03 / T04 的导入前置部分。S2、R03 和 T04 尚未验收。

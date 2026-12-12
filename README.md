@@ -2,7 +2,7 @@
 
 **AI-Powered Network Diagnostics for SD-WAN**
 
-**S1 PASS · Classic PCAP parser accepted** · V1.0 remains in development. S2.1 import passed independent review. Flow and TCP analysis and stages S3–S8 remain pending.
+**S1 PASS · Classic PCAP parser accepted** · V1.0 remains in development. S2.1 import passed independent review. S2.2 evidence lookup and eligibility passed independent review. Flow and TCP analysis and stages S3–S8 remain pending.
 
 An independent engineering prototype combining a C/Linux packet parser, network diagnostics and an evidence-driven AI agent for enterprise WAN troubleshooting. It is not a production SD-WAN controller and is not affiliated with a network vendor.
 
@@ -72,6 +72,21 @@ Local and independent runs each passed 260 importer tests and 261 CLI regression
 make build/packet_parser build/test_cli_faults
 .venv/bin/python -m pytest -q tests/test_analyzer_schema.py tests/test_analyzer_importer.py
 ```
+
+### Local packet evidence (S2.2, accepted)
+
+Use the capture from the previous example. Each index holds a reference to one capture. A packet ID has meaning only within that capture.
+
+```python
+from analyzer import build_evidence_index, classify_packet
+
+index = build_evidence_index(capture)
+packet = index.lookup(1)
+eligibility = classify_packet(packet)
+print(eligibility.flow_eligible, eligibility.flow_exclusion)  # False malformed
+```
+
+Every imported record remains available, including fragments and malformed records. Eligibility describes which records later analysis may use. A TCP candidate alone establishes no event or RTT. Run `.venv/bin/python -m pytest -q tests/test_analyzer_evidence.py` after building the parser.
 
 ### Tests
 

@@ -1,6 +1,6 @@
 # NetDiag Agent — 系统架构与技术设计
 
-S1 已通过验收。第 4 节是已实现的 C 解析接口，S2.1 数据导入已通过独立审核和负责人验收，范围限于第 4.3 节及测试计划所列验证。S2.2–S2.7 和 S3–S8 未实现。其余模块按设计基线描述。接口调整需同步测试和文档，不改变冻结功能范围。
+S1 已通过验收。第 4 节是已实现的 C 解析接口，S2.1 数据导入已通过独立审核和负责人验收，范围限于第 4.3 节及测试计划所列验证。S2.2 证据与资格已通过独立审核和负责人验收。S2.3–S2.7 和 S3–S8 未实现。其余模块按设计基线描述。接口调整需同步测试和文档，不改变冻结功能范围。
 
 ## 1. 技术选型
 WSL2 Ubuntu（先验证 network namespace/netem；不支持则使用独立 Linux VM），C11/GCC/Make、GDB、ASan/UBSan；Python 3.11+、venv、pytest、Streamlit；Wireshark/tshark 作参考验证、tcpdump 生成授权实验 PCAP、iproute2/netem/iperf3 作实验工具。核心报文解析不依赖 libpcap、Scapy 或 tshark。LLM 使用支持原生工具调用的 OpenAI 或 DeepSeek API，由配置选择，首版只需一种真实提供方；不引入 LangChain 等框架。模型版本与依赖在实际实现时记录。
@@ -78,6 +78,24 @@ Linux/WSL，Python 3.11+，依赖 procfs 和本地普通文件。`analyzer.load_
 严格 UTF-8 和逐行 LF，拒绝空行、尾随内容、嵌套、重复或错误键集合、浮点和非有限值。检查类型、取值范围、连续编号、长度、地址、分片、状态和字段分组。保留时间倒退及合法异常报文。只检查可见字段，不重建 IHL、FCS、SnapLen、TCP options 或校验和。双 EOF、正常退出 0、预算及 Schema 校验全部通过后，要求同一 FD 前后的大小、mtime_ns、ctime_ns 一致，且文件长度等于 24 + Σ(16 + captured_len)。空批次仅接受成功解析的 24 字节头。该检查能发现记录遗漏和部分输入变化，不能证明内容未被修改。
 
 失败整体丢弃。SchemaError 表示记录或分帧异常。ParserError.reason 区分输入、格式、启动、运行、信号、超时、各项超限和完整性错误。退出 2 仅对完整匹配的已知诊断细分，否则为 input_or_format。子进程返回码可用时由 returncode 保留，信号以负值表示，不根据 SIGKILL 推断内存不足。父进程以记录数、输出和缓冲区控制数据结构规模，未对父进程施加 RLIMIT_AS。该预算独立于 50 MiB 上传限制。POSIX 限制不能提供完整沙箱。导入仅运行普通构建。Sanitizer 通过原有独立构建执行，避免与地址空间上限冲突。
+
+### 4.4 单次捕获内的证据与分析资格（S2.2）
+
+`build_evidence_index(capture: Capture) -> EvidenceIndex` 仅接受 S2.1 已验证批次。冻结的索引持有单个 Capture 强引用，不复制记录，不建立字典或预计算分类表。构建时顺序检查实际 Capture、tuple、PacketRecord 类型、整数版本 1 及从 1 连续的严格整数编号。空元组合法。类型错误含 bool 编号抛 TypeError，错误版本或不连续编号抛 ValueError。检查限于索引不变量，手工构造的模型不能替代 S2.1 的完整校验。
+
+`index.lookup(packet_id: int) -> PacketRecord` 先检查类型与范围，再返回原 records[packet_id - 1] 对象。非严格整数抛 TypeError，编号小于 1 或大于记录数抛 IndexError。每次构建 O(n)，回查 O(1)，索引额外空间 O(1)。索引存活期间保留整个捕获。编号由调用方与对应索引一起使用，单独的整数无法识别来源文件。时间倒退、同值重复、分析排除均不改变编号或删除证据。
+
+`classify_packet(packet: PacketRecord) -> PacketEligibility` 按需返回冻结结果。flow_eligible、icmp_eligible、tcp_candidate 对应 flow_exclusion、icmp_exclusion、tcp_exclusion。各用途的首要排除原因是稳定的 Exclusion 字符串枚举，None 表示允许该用途。下表仅描述资格，TCP 候选仍需后续按连接、方向、序号和确认关系验证。
+
+| 记录 | TCP/UDP 基础归流 | ICMP 单独统计 | TCP 深度候选 |
+|---|---|---|---|
+| ok 未分片 TCP，字段完整 | 是 | 否 | 是 |
+| ok 未分片 UDP，字段完整 | 是 | 否 | 否 |
+| ok 未分片 ICMP，字段完整 | 否 | 是 | 否 |
+| truncated 未分片 TCP/UDP，完整可信头及端口 | 是 | 否 | 否 |
+| truncated ICMP、传输字段不可用、分片、malformed、unsupported | 否 | 否 | 否 |
+
+优先依次排除 malformed、ipv4_fragment、unsupported，再检查以太网、IPv4 和各协议所需字段。缺失依次对应 missing_ethernet、missing_ipv4、transport_fields_unavailable。UDP surplus 完整时为 unsupported，截短时端口不可用，不能从空值断定原始首部是否缺失。协议不适用分别为 not_tcp_udp、not_icmp、not_tcp。截短但头完整时以 truncated_tcp 或 truncated_icmp 排除深度分析或独立统计。手工构造的 ok TCP 缺少载荷长度也按 unknown_tcp_payload_length 排除。零端口、序号、确认号、标志和载荷长度均保留。仅缺失尾部填充或 FCS 时仍按 S1 的 ok 处理。
 
 ## 5. Python 分析规则
 - 双向流键：协议 + 排序后的 IP/port 端点对；保留方向，ICMP 不伪造端口，必要时仅单独统计。对 TCP 多次连接用 SYN/结束状态切分，不能确定时标注歧义。
