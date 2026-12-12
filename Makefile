@@ -1,3 +1,4 @@
+.DEFAULT_GOAL := build/packet_parser
 CC = gcc
 PYTHON = .venv/bin/python
 WARN = -std=c11 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror
@@ -16,7 +17,7 @@ build/test_pcap_header_sanitize: $(HEADER_SRC) src/pcap_reader.h Makefile
 
 .PHONY: test-header test-header-sanitize
 test-header: build/test_pcap_header
-	$(HEADER_TEST)
+	HEADER_DRIVER=$< $(HEADER_TEST)
 
 test-header-sanitize: build/test_pcap_header_sanitize
 	ASAN_OPTIONS=detect_leaks=1 HEADER_DRIVER=$< $(HEADER_TEST)
@@ -28,14 +29,33 @@ build/test_pcap_record build/test_pcap_record_sanitize: $(RECORD_SRC) src/pcap_r
 	mkdir -p build
 	$(CC) $(WARN) $(DEBUG) $(EXTRA_FLAGS) -Isrc $(RECORD_SRC) -Wl,--wrap=malloc -o $@
 
-build/test_pcap_record_sanitize: EXTRA_FLAGS = $(SAN)
+build/test_pcap_record_sanitize build/packet_parser_sanitize build/test_cli_faults_sanitize: EXTRA_FLAGS = $(SAN)
 
 .PHONY: test-record test-record-sanitize test test-sanitize
 test-record: build/test_pcap_record
-	$(RECORD_TEST)
+	RECORD_DRIVER=$< $(RECORD_TEST)
 
 test-record-sanitize: build/test_pcap_record_sanitize
 	ASAN_OPTIONS=detect_leaks=1 RECORD_DRIVER=$< $(RECORD_TEST)
 
-test: test-header test-record
-test-sanitize: test-header-sanitize test-record-sanitize
+CLI_SRC = src/main.c src/pcap_reader.c
+CLI_TEST = $(PYTHON) -m pytest -q tests/test_packet_parser.py
+
+build/packet_parser build/packet_parser_sanitize: $(CLI_SRC) src/pcap_reader.h Makefile
+	mkdir -p build
+	$(CC) $(WARN) $(DEBUG) $(EXTRA_FLAGS) -Isrc $(CLI_SRC) -o $@
+
+build/test_cli_faults build/test_cli_faults_sanitize: $(CLI_SRC) tests/cli_faults.c src/pcap_reader.h Makefile
+	mkdir -p build
+	$(CC) $(WARN) $(DEBUG) $(EXTRA_FLAGS) -Isrc $(CLI_SRC) tests/cli_faults.c \
+		-Wl,--wrap=malloc,--wrap=fdopen,--wrap=fclose -o $@
+
+.PHONY: test-cli test-cli-sanitize
+test-cli: build/packet_parser build/test_cli_faults
+	PARSER_BIN=$< PARSER_FAULT_BIN=build/test_cli_faults $(CLI_TEST)
+
+test-cli-sanitize: build/packet_parser_sanitize build/test_cli_faults_sanitize
+	ASAN_OPTIONS=detect_leaks=1 PARSER_BIN=$< PARSER_FAULT_BIN=build/test_cli_faults_sanitize $(CLI_TEST)
+
+test: test-header test-record test-cli
+test-sanitize: test-header-sanitize test-record-sanitize test-cli-sanitize
