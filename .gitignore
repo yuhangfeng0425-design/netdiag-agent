@@ -1,0 +1,46 @@
+# Local development and personal notes
+/AGENTS.md
+/.private/
+/.codex/
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+# Local data / raw captures (explicitly approved synthetic fixtures only)
+*.pcap
+*.pcapng
+*.cap
+!/fixtures/synthetic/**/*.pcap
+/data/
+/uploads/
+/logs/
+# Build / Python
+/build/
+*.o
+*.so
+*.exe
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+.coverage
+htmlcov/
+*.pyc
+# Local editor settings
+.vscode/
+.idea/
+.DS_Store
+
+# Local development documents
+/.private/
+/AGENTS.md
+/.venv/
+/.env
+
+# Windows download metadata
+*:Zone.Identifier
+
+# Local starter archive
+/NetDiag_Agent_V1.0_Starter.zip

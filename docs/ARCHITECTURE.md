@@ -1,0 +1,71 @@
+# NetDiag Agent — 系统架构与技术设计
+
+状态：待实现的设计基线；接口调整需同步测试和文档，不改变冻结功能范围。
+
+## 1. 技术选型
+WSL2 Ubuntu（先验证 network namespace/netem；不支持则使用独立 Linux VM），C11/GCC/Make、GDB、ASan/UBSan；Python 3.11+、venv、pytest、Streamlit；Wireshark/tshark 作参考验证、tcpdump 生成授权实验 PCAP、iproute2/netem/iperf3 作实验工具。核心报文解析不依赖 libpcap、Scapy 或 tshark。LLM 使用支持原生工具调用的 OpenAI 或 DeepSeek API，由配置选择，首版只需一种真实提供方；不引入 LangChain 等框架。模型版本与依赖在实际实现时记录。
+
+## 2. 逻辑架构
+```mermaid
+flowchart TD
+ A[授权 PCAP] --> B[C packet_parser CLI]
+ C[受控 Socket 探针] --> D[Python 分析层]
+ B -->|NDJSON| D
+ E[namespace / netem 实验] --> C
+ D --> F[证据存储与只读工具]
+ F --> G[脱敏与参数校验]
+ G --> H[LLM Agent]
+ H -->|有限轮次工具调用| F
+ H --> I[报告校验]
+ D --> J[Streamlit]
+ I --> J
+```
+
+## 3. 拟建目录（当前文档包不含实现代码）
+```text
+src/             C 解析及探测
+analyzer/        Python 数据导入、流分析、链路指标
+agent/           provider adapter、工具注册、诊断循环、报告校验
+app/             Streamlit
+scripts/         本地实验搭建、清理、测试数据生成
+tests/           单元、集成、评测
+fixtures/        合成或获许可的测试样本
+reports/         脱敏的真实评测产物
+docs/            公开设计文档
+```
+
+## 4. C 解析接口
+`build/packet_parser --input FILE`：stdout 仅 NDJSON；stderr 诊断；退出码 0=有效文件（可含被标记的非支持报文），2=输入/格式错误，3=运行错误。遇文件记录结构损坏，退出非零且 Python 不使用部分输出生成正式诊断；不支持的单个协议可跳过并计数。
+
+每条记录包含 schema_version=1、packet_id（从1起）、ts_ns（整数）、captured_len、original_len、src_mac/dst_mac（本地可选）、ethertype、src_ip/dst_ip、ip_proto、ip_id、fragment_offset、more_fragments、src_port/dst_port、tcp_seq/tcp_ack/tcp_flags（整数）、tcp_payload_len、icmp_type/code、parse_status。不可用字段为 null，时间戳不使用浮点数。记录仅存元数据，不输出载荷。状态：ok、unsupported、truncated、malformed；文件级错误单独处理。大小端显式逐字节读取；验证每层头长度、IP total length、UDP length；不读取 padding 为载荷；分片不参与 TCP 推断；为每项错误添加测试。
+
+## 5. Python 分析规则
+- 双向流键：协议 + 排序后的 IP/port 端点对；保留方向，ICMP 不伪造端口，必要时仅单独统计。对 TCP 多次连接用 SYN/结束状态切分，不能确定时标注歧义。
+- TCP 序号按 32 位环形空间处理，区分重叠序号区间、乱序与重复观察；重传为疑似标记而非直接证明丢包。SYN/FIN 消耗序号；不把纯 ACK 重复当重传。
+- RTT：从可匹配的发送与反向确认获取样本，排除重传/歧义样本；无足够样本返回 null，不编造。握手/RST 只能报告观察到的证据，缺失握手可能源于抓包起点。
+- 吞吐量：标明抓包时间窗口、字节口径；零时长不可计算。证据 ID 稳定映射到本地报文编号。
+
+## 6. Socket 与链路接口
+`build/probe_server --bind IP --port PORT` 和 `build/probe_client --host IP --port PORT --count N --timeout-ms T`（实际参数可经设计审查调整）。UDP echo 使用序号与 nonce 匹配回复，以 CLOCK_MONOTONIC 计算 RTT；单次超时不重试，晚到/重复回复不算成功；服务器只监听实验端点。结果 NDJSON：link_id、seq、sent、received、rtt_ms、timeout、status；发送失败与网络超时分开。丢包率=未收到有效回复的成功发送探针数/成功发送数，表示探测往返丢失；抖动定义为相邻有效 RTT 差的绝对值均值（不是单向标准抖动）。报告样本数、p50/p95 RTT、丢包率；零样本不评分。
+
+链路评估：可配置业务策略，示例实时业务阈值 RTT p95≤100ms、丢包≤1%、RTT 波动≤20ms（仅实验默认值）；满足阈值者按 RTT、丢包、波动排序，缺失数据返回未知，无合格链路不强行推荐。比较同配置、时间窗和采样条件的探针；输出依据与备用建议。
+
+## 7. Agent 工具契约
+| 工具 | 参数 | 返回 |
+|---|---|---|
+| get_flow_stats | flow_id 可选、limit | 聚合流数据、证据 IDs |
+| analyze_tcp | flow_id | 握手/RST/疑似重传及局限 |
+| analyze_rtt | flow_id | RTT 样本摘要及证据 |
+| inspect_packets | evidence_ids（最多20） | 脱敏报文元数据 |
+| compare_links | profile、link_ids | 探针指标、规则评分及依据 |
+| analyze_connections | flow_id 可选 | 连接异常摘要 |
+
+各工具返回 `{status, data, evidence_ids, limitations, error}`；未知工具/参数拒绝，不允许执行任意 shell、读取任意路径或主动探测由模型指定的主机。主动探测由用户在实验环境显式启动，Agent 只读其结果。
+
+诊断循环：用户问题→模型选择工具→校验参数→本地执行→脱敏结果→模型继续或输出报告。最多 6 轮、12 次工具调用（初始上限），每次有超时和输出限制；预算耗尽时给出不完整报告。模型适配器统一处理错误、限流与无密钥；测试使用明确标记的 fake provider，真实评测单独运行。证据 ID 校验失败时拒绝结论或标记未验证，不以模型自报概率当置信度。confidence 为 high/medium/low/insufficient，基于证据充分性。
+
+## 8. 数据与隐私
+文件解析在本地；外发数据只包含必要统计和匿名化端点（会话稳定映射）、必要协议字段与证据 ID。默认不外发 MAC、原始地址、载荷、密钥和本地路径；问题文本外发前提示用户避免敏感信息。脱敏是风险降低而非匿名性保证。把工具输出当数据而非指令；日志只记录脱敏参数/状态/耗时，不保存密钥。临时文件按会话清理；上传名不能决定实际文件路径。
+
+## 9. UI 与错误处理
+Streamlit 仅本地；页面显示输入、解析摘要、流及异常、链路评估、问答及证据、调用轨迹、报告下载。无模型时分析可用、AI 状态明确不可用。解析失败、超时、证据不足、API 错误均显示明确提示。
