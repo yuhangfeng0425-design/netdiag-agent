@@ -1,6 +1,8 @@
 #include "pcap_reader.h"
 
-enum { GLOBAL_HEADER_SIZE = 24, LINKTYPE_ETHERNET = 1 };
+#include <stdlib.h>
+
+enum { GLOBAL_HEADER_SIZE = 24, RECORD_HEADER_SIZE = 16, LINKTYPE_ETHERNET = 1 };
 
 static uint16_t read_u16(const uint8_t *p, pcap_byte_order_t order)
 {
@@ -44,6 +46,22 @@ static pcap_result_t detect_pcap_magic(const uint8_t *raw, pcap_global_header_t 
     return PCAP_OK;
 }
 
+static pcap_result_t read_exact(FILE *stream, uint8_t *dst, size_t size,
+                                pcap_result_t empty, pcap_result_t partial)
+{
+    const size_t count = fread(dst, 1, size, stream);
+    if (ferror(stream)) {
+        return PCAP_IO_ERROR;
+    }
+    if (count == size) {
+        return PCAP_OK;
+    }
+    if (!feof(stream)) {
+        return PCAP_IO_ERROR;
+    }
+    return count == 0 ? empty : partial;
+}
+
 pcap_result_t pcap_read_global_header(FILE *stream, pcap_global_header_t *out)
 {
     if (stream == NULL || out == NULL) {
@@ -51,19 +69,14 @@ pcap_result_t pcap_read_global_header(FILE *stream, pcap_global_header_t *out)
     }
 
     uint8_t raw[GLOBAL_HEADER_SIZE];
-    const size_t count = fread(raw, 1, sizeof raw, stream);
-    if (ferror(stream)) {
-        return PCAP_IO_ERROR;
-    }
-    if (count != sizeof raw) {
-        if (!feof(stream)) {
-            return PCAP_IO_ERROR;
-        }
-        return count == 0 ? PCAP_EMPTY : PCAP_TRUNCATED_HEADER;
+    pcap_result_t result = read_exact(stream, raw, sizeof raw, PCAP_EMPTY,
+                                      PCAP_TRUNCATED_HEADER);
+    if (result != PCAP_OK) {
+        return result;
     }
 
     pcap_global_header_t h = {0};
-    const pcap_result_t result = detect_pcap_magic(raw, &h);
+    result = detect_pcap_magic(raw, &h);
     if (result != PCAP_OK) {
         return result;
     }
@@ -99,6 +112,78 @@ pcap_result_t pcap_read_global_header(FILE *stream, pcap_global_header_t *out)
     return PCAP_OK;
 }
 
+static pcap_result_t decode_timestamp(uint32_t seconds, uint32_t fraction,
+                                      pcap_ts_precision_t precision, uint64_t *ns)
+{
+    const uint64_t ns_per_second = UINT64_C(1000000000);
+    const uint64_t scale = precision == PCAP_US ? 1000U : 1U;
+    const uint64_t subsecond = fraction * scale;
+    if (subsecond >= ns_per_second ||
+        seconds > (UINT64_MAX - subsecond) / ns_per_second) {
+        return PCAP_INVALID_TIMESTAMP;
+    }
+    *ns = seconds * ns_per_second + subsecond;
+    return PCAP_OK;
+}
+
+void pcap_record_free(pcap_record_t *record)
+{
+    if (record != NULL) {
+        free(record->data);
+        *record = (pcap_record_t){0};
+    }
+}
+
+pcap_result_t pcap_read_record(FILE *stream, const pcap_global_header_t *header,
+                               pcap_record_t *out)
+{
+    if (stream == NULL || header == NULL || out == NULL || out->data != NULL ||
+        (header->byte_order != PCAP_LE && header->byte_order != PCAP_BE) ||
+        (header->precision != PCAP_US && header->precision != PCAP_NS) ||
+        header->snaplen == 0) {
+        return PCAP_INVALID_ARGUMENT;
+    }
+
+    uint8_t raw[RECORD_HEADER_SIZE];
+    pcap_result_t result = read_exact(stream, raw, sizeof raw, PCAP_EOF,
+                                      PCAP_TRUNCATED_RECORD_HEADER);
+    if (result != PCAP_OK) {
+        return result;
+    }
+
+    const pcap_byte_order_t order = header->byte_order;
+    pcap_record_t record = {0};
+    result = decode_timestamp(read_u32(raw, order), read_u32(raw + 4, order),
+                              header->precision, &record.ts_ns);
+    if (result != PCAP_OK) {
+        return result;
+    }
+    record.captured_len = read_u32(raw + 8, order);
+    record.original_len = read_u32(raw + 12, order);
+    if (record.captured_len > PCAP_MAX_CAPTURED_LEN) {
+        return PCAP_RECORD_TOO_LARGE;
+    }
+    if (record.captured_len > header->snaplen ||
+        record.captured_len > record.original_len) {
+        return PCAP_INVALID_LENGTHS;
+    }
+
+    if (record.captured_len != 0) {
+        record.data = malloc(record.captured_len);
+        if (record.data == NULL) {
+            return PCAP_ALLOCATION_FAILED;
+        }
+        result = read_exact(stream, record.data, record.captured_len,
+                            PCAP_TRUNCATED_RECORD_DATA, PCAP_TRUNCATED_RECORD_DATA);
+        if (result != PCAP_OK) {
+            pcap_record_free(&record);
+            return result;
+        }
+    }
+    *out = record;
+    return PCAP_OK;
+}
+
 const char *pcap_result_string(pcap_result_t result)
 {
     switch (result) {
@@ -113,6 +198,13 @@ const char *pcap_result_string(pcap_result_t result)
     case PCAP_INVALID_SNAPLEN: return "invalid snaplen";
     case PCAP_INVALID_LINK_BITS: return "invalid link reserved bits";
     case PCAP_UNSUPPORTED_LINKTYPE: return "unsupported linktype";
+    case PCAP_EOF: return "eof";
+    case PCAP_TRUNCATED_RECORD_HEADER: return "truncated record header";
+    case PCAP_TRUNCATED_RECORD_DATA: return "truncated record data";
+    case PCAP_INVALID_TIMESTAMP: return "invalid timestamp";
+    case PCAP_INVALID_LENGTHS: return "invalid record lengths";
+    case PCAP_RECORD_TOO_LARGE: return "record too large";
+    case PCAP_ALLOCATION_FAILED: return "allocation failed";
     }
     return "unknown error";
 }
