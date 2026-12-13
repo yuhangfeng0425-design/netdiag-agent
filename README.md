@@ -2,7 +2,7 @@
 
 **AI-Powered Network Diagnostics for SD-WAN**
 
-**S1 and S2 PASS** · S2.1–S2.7, R03 and T04 passed independent review and owner acceptance. The independent review covered 522 Analyzer tests in three groups and 350 ordinary S1 tests. See the [test plan](docs/TEST_PLAN.md) for the interrupted first run, timings and scope. S3.1–S3.4 passed independent review and owner acceptance. S3 is in progress, with S3.5 pending. R08 and T05 remain incomplete.
+**S1–S3 PASS** · S2.1–S2.7, R03 and T04 passed independent review and owner acceptance. The independent review covered 522 Analyzer tests in three groups and 350 ordinary S1 tests. See the [test plan](docs/TEST_PLAN.md) for the interrupted first run, timings and scope. S3.1–S3.5, S3, R08 and T05 passed independent review and owner acceptance for controlled localhost and failure tests. Namespace compatibility remains unverified. S4–S8 are TODO.
 
 An independent engineering prototype combining a C/Linux packet parser, network diagnostics and an evidence-driven AI agent for enterprise WAN troubleshooting. It is not a production SD-WAN controller and is not affiliated with a network vendor.
 
@@ -179,7 +179,7 @@ The client accepts one explicit port (1024–65535), count N (1–100) and timeo
 
 A successful run writes N probe rows followed by one summary in [active NDJSON v1](docs/ARCHITECTURE.md#6-socket-与链路接口). Exit 0 permits timeouts and individual send errors. Discard the entire batch on argument errors (2), runtime errors (3), abnormal exit, incomplete output or inconsistent counts. Active RTT uses local monotonic time, separately from passive TCP observations. Loss is the fraction of successful sends without a timely valid reply. Percentiles use nearest rank. Jitter averages absolute differences between consecutive valid RTTs in sequence order. Missing metrics are null.
 
-Statistics tests are offline. Client tests start owned loopback endpoints and include a C client/server smoke test. Full S3 acceptance is pending.
+Statistics tests are offline. Client tests start owned loopback endpoints and include a C client/server smoke test.
 
 ```bash
 make -B test-probe-stats
@@ -187,6 +187,21 @@ make -B test-probe-stats-sanitize
 make -B test-probe-client
 make -B test-probe-client-sanitize
 ```
+
+### Integrated probe verification (S3.5, PASS)
+
+The [T05 report](reports/S3_t05.json) records the two local builds, measured batches, test-side calculations and a separate independent acceptance summary. Independent review passed all 13 requirements and 700 distinct tests, including the ordinary parser regression. From the repository root, use an existing Python 3.11+ environment with pytest. The first command checks the saved observations offline. The Make commands start supervised IPv4 UDP experiments exclusively on owned localhost endpoints and require explicit authorization.
+
+```bash
+PYTHON="$PWD/.venv/bin/python"
+"$PYTHON" -B scripts/check_t05.py
+make -B test-probe PYTHON="$PYTHON"
+make -B test-probe-sanitize PYTHON="$PYTHON"
+```
+
+To run just the eight integration tests, use `test-probe-integration` and `test-probe-integration-sanitize` or run `"$PYTHON" -B scripts/check_t05.py --replay`. The latter checks the saved report first. For the separate 45-second idle expiry check, build the ordinary server and run `"$PYTHON" -B scripts/check_t05.py --expiry`. These commands leave the recorded observations intact. Dynamic timings vary. Compare each batch with its own recomputed summary.
+
+Both probe suites passed 350 local tests each. The separate offline parser suite passed 350, giving 700 distinct tests. See the [T05 traceability table](docs/TEST_PLAN.md) for observed values, fault injection, stop conditions and limitations. Missing round trips cannot identify one-way loss. Process limits apply individually. Namespace and traffic shaping experiments remain outside this run.
 
 ### Tests
 

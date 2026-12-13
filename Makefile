@@ -147,3 +147,17 @@ test-probe-stats: build/test_probe_stats build/test_client_faults
 
 test-probe-stats-sanitize: build/test_probe_stats_sanitize build/test_client_faults_sanitize
 	ASAN_OPTIONS=detect_leaks=1 STATS_DRIVER=$< CLIENT_FAULTS=build/test_client_faults_sanitize $(STATS_TEST)
+
+# Explicitly opt into supervised localhost experiments. Emit T05 observations for review.
+INTEGRATION_TEST = $(PYTHON) -m pytest -q -s tests/test_probe_integration.py
+.PHONY: test-probe-integration test-probe-integration-sanitize test-probe test-probe-sanitize
+test-probe-integration: build/probe_client build/probe_server build/test_client_faults
+	PROBE_CLIENT=$< PROBE_SERVER=build/probe_server CLIENT_FAULTS=build/test_client_faults $(INTEGRATION_TEST)
+
+test-probe-integration-sanitize: build/probe_client_sanitize build/probe_server_sanitize build/test_client_faults_sanitize
+	ASAN_OPTIONS=detect_leaks=1 PROBE_CLIENT=$< PROBE_SERVER=build/probe_server_sanitize \
+		CLIENT_FAULTS=build/test_client_faults_sanitize $(INTEGRATION_TEST)
+
+PROBE_SUITES = test-probe-wire test-probe-server test-probe-client test-probe-stats test-probe-integration
+test-probe: $(PROBE_SUITES)
+test-probe-sanitize: $(addsuffix -sanitize,$(PROBE_SUITES))

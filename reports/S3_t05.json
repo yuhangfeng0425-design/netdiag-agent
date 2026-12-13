@@ -1,0 +1,907 @@
+{
+  "schema_version": 1,
+  "report_id": "S3_t05",
+  "date": "2026-12-13",
+  "timezone": "Australia/Sydney",
+  "requirement": "R08",
+  "test": "T05",
+  "stage": "S3.5",
+  "review": "PASS",
+  "executor": "Codex local",
+  "baseline": "32cb2ef4eee1cbd0a2b852bb0a67f0ccd526b510",
+  "environment": {
+    "platform": "WSL2 Ubuntu 24.04.5 LTS x86_64",
+    "compiler": "GCC 13.3.0",
+    "make": "4.3",
+    "python": "3.12.3",
+    "pytest": "9.2.0",
+    "authorization": "Owned IPv4 localhost endpoints only, kernel-selected ports, supervised children.",
+    "sanitizer": [
+      "ASan",
+      "UBSan",
+      "detect_leaks=1",
+      "-no-pie"
+    ]
+  },
+  "historical": "S3.1-S3.4 accepted. Prior submission checks are separate from this run.",
+  "evidence": [
+    "docs/TEST_PLAN.md",
+    "tests/test_probe_integration.py",
+    "tests/probe_oracle.py",
+    "scripts/check_t05.py"
+  ],
+  "interpretation": "Actual stdout preserved in ndjson. Independent Decimal/Fraction recomputation uses strings for six-place decimals. O=ok, T=timeout, F=send_error. Compare status patterns and recompute dynamic RTT metrics per run.",
+  "scenarios": {
+    "I01": {
+      "tests": [
+        "test_I01_products"
+      ],
+      "method": "C client + C server",
+      "expected": "OOOOO, loss 0, four pairs, clean SIGTERM and rebind",
+      "result": "PASS"
+    },
+    "I02": {
+      "tests": [
+        "test_I02_silent"
+      ],
+      "method": "C client + silent Python UDP socket",
+      "expected": "TTT, three requests, loss 1, no RTT, percentiles or jitter",
+      "result": "PASS"
+    },
+    "I03": {
+      "tests": [
+        "test_I03_selected_loss"
+      ],
+      "method": "Python UDP responder omits 3, 6, 9",
+      "expected": "OOTOOTOOTO, 7/10 samples, loss 0.300000, six pairs",
+      "result": "PASS"
+    },
+    "I04": {
+      "tests": [
+        "test_I04_isolation"
+      ],
+      "method": "Python UDP responder with wrong identifiers, direction, length and source, stale and duplicate replies",
+      "expected": "TOTO, only 2 and 4 accepted, exactly four requests",
+      "result": "PASS"
+    },
+    "I05": {
+      "tests": [
+        "test_I05_send_outcomes"
+      ],
+      "method": "Offline linked syscall injection, three traces",
+      "expected": "again FFFF null loss, mixed OFTOO 1/4 loss p50/p95/jitter 20/30/15 ms, late_error exit 3 no batch",
+      "result": "PASS"
+    },
+    "I06": {
+      "tests": [
+        "test_I06_real_batch_mutations"
+      ],
+      "method": "Python UDP peer, then test-side mutations of product output",
+      "expected": "OT, eight rejected including nonzero exit",
+      "result": "PASS"
+    },
+    "I07": {
+      "tests": [
+        "test_I07_stop_and_recover",
+        "test_I07_lost_ready"
+      ],
+      "method": "SIGTERM during receive and reuse of Python peer, lost READY supervision, separate ordinary idle server expiry",
+      "expected": "cancel exit 3 empty, next O, reap and rebind, no external stop at natural expiry",
+      "result": "PASS"
+    }
+  },
+  "runs": {
+    "ordinary": {
+      "command": "make -B test-probe",
+      "exit": 0,
+      "result": "PASS",
+      "wall_s": 13.904,
+      "suites": {
+        "wire": {
+          "passed": 48,
+          "pytest_s": 0.08
+        },
+        "server": {
+          "passed": 104,
+          "pytest_s": 0.63
+        },
+        "client": {
+          "passed": 158,
+          "pytest_s": 3.61
+        },
+        "stats": {
+          "passed": 32,
+          "pytest_s": 0.13
+        },
+        "integration": {
+          "passed": 8,
+          "pytest_s": 6.79
+        }
+      },
+      "observations": {
+        "I01": {
+          "exit": 0,
+          "count": 5,
+          "timeout_ms": 500,
+          "ndjson": "{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":1,\"sent\":true,\"received\":true,\"rtt_ms\":0.086042,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":2,\"sent\":true,\"received\":true,\"rtt_ms\":0.129886,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":3,\"sent\":true,\"received\":true,\"rtt_ms\":0.128857,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":4,\"sent\":true,\"received\":true,\"rtt_ms\":0.196579,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":5,\"sent\":true,\"received\":true,\"rtt_ms\":0.109610,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"summary\",\"link_id\":\"loopback\",\"attempts\":5,\"timeout_ms\":500,\"sent_count\":5,\"send_errors\":0,\"sample_count\":5,\"timeouts\":0,\"loss_rate\":0.000000,\"rtt_p50_ms\":0.128857,\"rtt_p95_ms\":0.196579,\"jitter_pairs\":4,\"jitter_ms\":0.049891}\n",
+          "recomputed": {
+            "schema_version": 1,
+            "type": "summary",
+            "link_id": "loopback",
+            "attempts": 5,
+            "timeout_ms": 500,
+            "sent_count": 5,
+            "send_errors": 0,
+            "sample_count": 5,
+            "timeouts": 0,
+            "loss_rate": "0.000000",
+            "rtt_p50_ms": "0.128857",
+            "rtt_p95_ms": "0.196579",
+            "jitter_pairs": 4,
+            "jitter_ms": "0.049891"
+          },
+          "server_exit": 0,
+          "server_rebound": true
+        },
+        "I02": {
+          "exit": 0,
+          "count": 3,
+          "timeout_ms": 150,
+          "ndjson": "{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":1,\"sent\":true,\"received\":false,\"rtt_ms\":null,\"timeout\":true,\"status\":\"timeout\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":2,\"sent\":true,\"received\":false,\"rtt_ms\":null,\"timeout\":true,\"status\":\"timeout\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":3,\"sent\":true,\"received\":false,\"rtt_ms\":null,\"timeout\":true,\"status\":\"timeout\"}\n{\"schema_version\":1,\"type\":\"summary\",\"link_id\":\"loopback\",\"attempts\":3,\"timeout_ms\":150,\"sent_count\":3,\"send_errors\":0,\"sample_count\":0,\"timeouts\":3,\"loss_rate\":1.000000,\"rtt_p50_ms\":null,\"rtt_p95_ms\":null,\"jitter_pairs\":0,\"jitter_ms\":null}\n",
+          "recomputed": {
+            "schema_version": 1,
+            "type": "summary",
+            "link_id": "loopback",
+            "attempts": 3,
+            "timeout_ms": 150,
+            "sent_count": 3,
+            "send_errors": 0,
+            "sample_count": 0,
+            "timeouts": 3,
+            "loss_rate": "1.000000",
+            "rtt_p50_ms": null,
+            "rtt_p95_ms": null,
+            "jitter_pairs": 0,
+            "jitter_ms": null
+          },
+          "requests": 3,
+          "client_rebound": true
+        },
+        "I03": {
+          "exit": 0,
+          "count": 10,
+          "timeout_ms": 300,
+          "ndjson": "{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":1,\"sent\":true,\"received\":true,\"rtt_ms\":0.110949,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":2,\"sent\":true,\"received\":true,\"rtt_ms\":0.173219,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":3,\"sent\":true,\"received\":false,\"rtt_ms\":null,\"timeout\":true,\"status\":\"timeout\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":4,\"sent\":true,\"received\":true,\"rtt_ms\":0.177953,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":5,\"sent\":true,\"received\":true,\"rtt_ms\":0.297446,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":6,\"sent\":true,\"received\":false,\"rtt_ms\":null,\"timeout\":true,\"status\":\"timeout\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":7,\"sent\":true,\"received\":true,\"rtt_ms\":0.239706,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":8,\"sent\":true,\"received\":true,\"rtt_ms\":0.229106,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":9,\"sent\":true,\"received\":false,\"rtt_ms\":null,\"timeout\":true,\"status\":\"timeout\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":10,\"sent\":true,\"received\":true,\"rtt_ms\":0.176306,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"summary\",\"link_id\":\"loopback\",\"attempts\":10,\"timeout_ms\":300,\"sent_count\":10,\"send_errors\":0,\"sample_count\":7,\"timeouts\":3,\"loss_rate\":0.300000,\"rtt_p50_ms\":0.177953,\"rtt_p95_ms\":0.297446,\"jitter_pairs\":6,\"jitter_ms\":0.051273}\n",
+          "recomputed": {
+            "schema_version": 1,
+            "type": "summary",
+            "link_id": "loopback",
+            "attempts": 10,
+            "timeout_ms": 300,
+            "sent_count": 10,
+            "send_errors": 0,
+            "sample_count": 7,
+            "timeouts": 3,
+            "loss_rate": "0.300000",
+            "rtt_p50_ms": "0.177953",
+            "rtt_p95_ms": "0.297446",
+            "jitter_pairs": 6,
+            "jitter_ms": "0.051273"
+          },
+          "requests": 10,
+          "client_rebound": true
+        },
+        "I04": {
+          "exit": 0,
+          "count": 4,
+          "timeout_ms": 400,
+          "ndjson": "{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":1,\"sent\":true,\"received\":false,\"rtt_ms\":null,\"timeout\":true,\"status\":\"timeout\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":2,\"sent\":true,\"received\":true,\"rtt_ms\":0.509467,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":3,\"sent\":true,\"received\":false,\"rtt_ms\":null,\"timeout\":true,\"status\":\"timeout\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":4,\"sent\":true,\"received\":true,\"rtt_ms\":0.281493,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"summary\",\"link_id\":\"loopback\",\"attempts\":4,\"timeout_ms\":400,\"sent_count\":4,\"send_errors\":0,\"sample_count\":2,\"timeouts\":2,\"loss_rate\":0.500000,\"rtt_p50_ms\":0.281493,\"rtt_p95_ms\":0.509467,\"jitter_pairs\":1,\"jitter_ms\":0.227974}\n",
+          "recomputed": {
+            "schema_version": 1,
+            "type": "summary",
+            "link_id": "loopback",
+            "attempts": 4,
+            "timeout_ms": 400,
+            "sent_count": 4,
+            "send_errors": 0,
+            "sample_count": 2,
+            "timeouts": 2,
+            "loss_rate": "0.500000",
+            "rtt_p50_ms": "0.281493",
+            "rtt_p95_ms": "0.509467",
+            "jitter_pairs": 1,
+            "jitter_ms": "0.227974"
+          },
+          "requests": 4,
+          "client_rebound": true
+        },
+        "I05-again": {
+          "exit": 0,
+          "count": 4,
+          "timeout_ms": 200,
+          "ndjson": "{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":1,\"sent\":false,\"received\":false,\"rtt_ms\":null,\"timeout\":false,\"status\":\"send_error\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":2,\"sent\":false,\"received\":false,\"rtt_ms\":null,\"timeout\":false,\"status\":\"send_error\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":3,\"sent\":false,\"received\":false,\"rtt_ms\":null,\"timeout\":false,\"status\":\"send_error\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":4,\"sent\":false,\"received\":false,\"rtt_ms\":null,\"timeout\":false,\"status\":\"send_error\"}\n{\"schema_version\":1,\"type\":\"summary\",\"link_id\":\"loopback\",\"attempts\":4,\"timeout_ms\":200,\"sent_count\":0,\"send_errors\":4,\"sample_count\":0,\"timeouts\":0,\"loss_rate\":null,\"rtt_p50_ms\":null,\"rtt_p95_ms\":null,\"jitter_pairs\":0,\"jitter_ms\":null}\n",
+          "recomputed": {
+            "schema_version": 1,
+            "type": "summary",
+            "link_id": "loopback",
+            "attempts": 4,
+            "timeout_ms": 200,
+            "sent_count": 0,
+            "send_errors": 4,
+            "sample_count": 0,
+            "timeouts": 0,
+            "loss_rate": null,
+            "rtt_p50_ms": null,
+            "rtt_p95_ms": null,
+            "jitter_pairs": 0,
+            "jitter_ms": null
+          },
+          "audit": {
+            "socket": 1,
+            "bind": 1,
+            "connect": 1,
+            "random": 4,
+            "send": 4,
+            "poll": 0,
+            "recv": 0,
+            "close": 1,
+            "write": 2,
+            "finish": 1
+          }
+        },
+        "I05-mixed": {
+          "exit": 0,
+          "count": 5,
+          "timeout_ms": 200,
+          "ndjson": "{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":1,\"sent\":true,\"received\":true,\"rtt_ms\":10.000000,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":2,\"sent\":false,\"received\":false,\"rtt_ms\":null,\"timeout\":false,\"status\":\"send_error\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":3,\"sent\":true,\"received\":false,\"rtt_ms\":null,\"timeout\":true,\"status\":\"timeout\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":4,\"sent\":true,\"received\":true,\"rtt_ms\":30.000000,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":5,\"sent\":true,\"received\":true,\"rtt_ms\":20.000000,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"summary\",\"link_id\":\"loopback\",\"attempts\":5,\"timeout_ms\":200,\"sent_count\":4,\"send_errors\":1,\"sample_count\":3,\"timeouts\":1,\"loss_rate\":0.250000,\"rtt_p50_ms\":20.000000,\"rtt_p95_ms\":30.000000,\"jitter_pairs\":2,\"jitter_ms\":15.000000}\n",
+          "recomputed": {
+            "schema_version": 1,
+            "type": "summary",
+            "link_id": "loopback",
+            "attempts": 5,
+            "timeout_ms": 200,
+            "sent_count": 4,
+            "send_errors": 1,
+            "sample_count": 3,
+            "timeouts": 1,
+            "loss_rate": "0.250000",
+            "rtt_p50_ms": "20.000000",
+            "rtt_p95_ms": "30.000000",
+            "jitter_pairs": 2,
+            "jitter_ms": "15.000000"
+          },
+          "audit": {
+            "socket": 1,
+            "bind": 1,
+            "connect": 1,
+            "random": 5,
+            "send": 5,
+            "poll": 4,
+            "recv": 3,
+            "close": 1,
+            "write": 2,
+            "finish": 1
+          }
+        },
+        "I05-late_error": {
+          "exit": 3,
+          "stdout_bytes": 0,
+          "audit": {
+            "socket": 1,
+            "bind": 1,
+            "connect": 1,
+            "random": 2,
+            "send": 2,
+            "poll": 1,
+            "recv": 1,
+            "close": 1,
+            "write": 0,
+            "finish": 0
+          }
+        },
+        "I06": {
+          "exit": 0,
+          "count": 2,
+          "timeout_ms": 300,
+          "ndjson": "{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":1,\"sent\":true,\"received\":true,\"rtt_ms\":0.109716,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":2,\"sent\":true,\"received\":false,\"rtt_ms\":null,\"timeout\":true,\"status\":\"timeout\"}\n{\"schema_version\":1,\"type\":\"summary\",\"link_id\":\"loopback\",\"attempts\":2,\"timeout_ms\":300,\"sent_count\":2,\"send_errors\":0,\"sample_count\":1,\"timeouts\":1,\"loss_rate\":0.500000,\"rtt_p50_ms\":0.109716,\"rtt_p95_ms\":0.109716,\"jitter_pairs\":0,\"jitter_ms\":null}\n",
+          "recomputed": {
+            "schema_version": 1,
+            "type": "summary",
+            "link_id": "loopback",
+            "attempts": 2,
+            "timeout_ms": 300,
+            "sent_count": 2,
+            "send_errors": 0,
+            "sample_count": 1,
+            "timeouts": 1,
+            "loss_rate": "0.500000",
+            "rtt_p50_ms": "0.109716",
+            "rtt_p95_ms": "0.109716",
+            "jitter_pairs": 0,
+            "jitter_ms": null
+          },
+          "rejected": 8
+        },
+        "I07": {
+          "exit": 0,
+          "count": 1,
+          "timeout_ms": 500,
+          "ndjson": "{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":1,\"sent\":true,\"received\":true,\"rtt_ms\":0.104158,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"summary\",\"link_id\":\"loopback\",\"attempts\":1,\"timeout_ms\":500,\"sent_count\":1,\"send_errors\":0,\"sample_count\":1,\"timeouts\":0,\"loss_rate\":0.000000,\"rtt_p50_ms\":0.104158,\"rtt_p95_ms\":0.104158,\"jitter_pairs\":0,\"jitter_ms\":null}\n",
+          "recomputed": {
+            "schema_version": 1,
+            "type": "summary",
+            "link_id": "loopback",
+            "attempts": 1,
+            "timeout_ms": 500,
+            "sent_count": 1,
+            "send_errors": 0,
+            "sample_count": 1,
+            "timeouts": 0,
+            "loss_rate": "0.000000",
+            "rtt_p50_ms": "0.104158",
+            "rtt_p95_ms": "0.104158",
+            "jitter_pairs": 0,
+            "jitter_ms": null
+          },
+          "cancelled_exit": 3,
+          "cancelled_bytes": 0,
+          "client_rebound": true
+        }
+      }
+    },
+    "sanitize": {
+      "command": "make -B test-probe-sanitize",
+      "exit": 0,
+      "result": "PASS",
+      "wall_s": 18.19,
+      "suites": {
+        "wire": {
+          "passed": 48,
+          "pytest_s": 0.43
+        },
+        "server": {
+          "passed": 104,
+          "pytest_s": 1.44
+        },
+        "client": {
+          "passed": 158,
+          "pytest_s": 4.8
+        },
+        "stats": {
+          "passed": 32,
+          "pytest_s": 1.09
+        },
+        "integration": {
+          "passed": 8,
+          "pytest_s": 6.88
+        }
+      },
+      "observations": {
+        "I01": {
+          "exit": 0,
+          "count": 5,
+          "timeout_ms": 500,
+          "ndjson": "{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":1,\"sent\":true,\"received\":true,\"rtt_ms\":0.132562,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":2,\"sent\":true,\"received\":true,\"rtt_ms\":0.141001,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":3,\"sent\":true,\"received\":true,\"rtt_ms\":0.132767,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":4,\"sent\":true,\"received\":true,\"rtt_ms\":0.139560,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":5,\"sent\":true,\"received\":true,\"rtt_ms\":0.146662,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"summary\",\"link_id\":\"loopback\",\"attempts\":5,\"timeout_ms\":500,\"sent_count\":5,\"send_errors\":0,\"sample_count\":5,\"timeouts\":0,\"loss_rate\":0.000000,\"rtt_p50_ms\":0.139560,\"rtt_p95_ms\":0.146662,\"jitter_pairs\":4,\"jitter_ms\":0.007642}\n",
+          "recomputed": {
+            "schema_version": 1,
+            "type": "summary",
+            "link_id": "loopback",
+            "attempts": 5,
+            "timeout_ms": 500,
+            "sent_count": 5,
+            "send_errors": 0,
+            "sample_count": 5,
+            "timeouts": 0,
+            "loss_rate": "0.000000",
+            "rtt_p50_ms": "0.139560",
+            "rtt_p95_ms": "0.146662",
+            "jitter_pairs": 4,
+            "jitter_ms": "0.007642"
+          },
+          "server_exit": 0,
+          "server_rebound": true
+        },
+        "I02": {
+          "exit": 0,
+          "count": 3,
+          "timeout_ms": 150,
+          "ndjson": "{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":1,\"sent\":true,\"received\":false,\"rtt_ms\":null,\"timeout\":true,\"status\":\"timeout\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":2,\"sent\":true,\"received\":false,\"rtt_ms\":null,\"timeout\":true,\"status\":\"timeout\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":3,\"sent\":true,\"received\":false,\"rtt_ms\":null,\"timeout\":true,\"status\":\"timeout\"}\n{\"schema_version\":1,\"type\":\"summary\",\"link_id\":\"loopback\",\"attempts\":3,\"timeout_ms\":150,\"sent_count\":3,\"send_errors\":0,\"sample_count\":0,\"timeouts\":3,\"loss_rate\":1.000000,\"rtt_p50_ms\":null,\"rtt_p95_ms\":null,\"jitter_pairs\":0,\"jitter_ms\":null}\n",
+          "recomputed": {
+            "schema_version": 1,
+            "type": "summary",
+            "link_id": "loopback",
+            "attempts": 3,
+            "timeout_ms": 150,
+            "sent_count": 3,
+            "send_errors": 0,
+            "sample_count": 0,
+            "timeouts": 3,
+            "loss_rate": "1.000000",
+            "rtt_p50_ms": null,
+            "rtt_p95_ms": null,
+            "jitter_pairs": 0,
+            "jitter_ms": null
+          },
+          "requests": 3,
+          "client_rebound": true
+        },
+        "I03": {
+          "exit": 0,
+          "count": 10,
+          "timeout_ms": 300,
+          "ndjson": "{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":1,\"sent\":true,\"received\":true,\"rtt_ms\":0.148720,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":2,\"sent\":true,\"received\":true,\"rtt_ms\":0.226939,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":3,\"sent\":true,\"received\":false,\"rtt_ms\":null,\"timeout\":true,\"status\":\"timeout\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":4,\"sent\":true,\"received\":true,\"rtt_ms\":0.190300,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":5,\"sent\":true,\"received\":true,\"rtt_ms\":0.194107,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":6,\"sent\":true,\"received\":false,\"rtt_ms\":null,\"timeout\":true,\"status\":\"timeout\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":7,\"sent\":true,\"received\":true,\"rtt_ms\":0.229925,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":8,\"sent\":true,\"received\":true,\"rtt_ms\":0.205327,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":9,\"sent\":true,\"received\":false,\"rtt_ms\":null,\"timeout\":true,\"status\":\"timeout\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":10,\"sent\":true,\"received\":true,\"rtt_ms\":0.183198,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"summary\",\"link_id\":\"loopback\",\"attempts\":10,\"timeout_ms\":300,\"sent_count\":10,\"send_errors\":0,\"sample_count\":7,\"timeouts\":3,\"loss_rate\":0.300000,\"rtt_p50_ms\":0.194107,\"rtt_p95_ms\":0.229925,\"jitter_pairs\":6,\"jitter_ms\":0.033535}\n",
+          "recomputed": {
+            "schema_version": 1,
+            "type": "summary",
+            "link_id": "loopback",
+            "attempts": 10,
+            "timeout_ms": 300,
+            "sent_count": 10,
+            "send_errors": 0,
+            "sample_count": 7,
+            "timeouts": 3,
+            "loss_rate": "0.300000",
+            "rtt_p50_ms": "0.194107",
+            "rtt_p95_ms": "0.229925",
+            "jitter_pairs": 6,
+            "jitter_ms": "0.033535"
+          },
+          "requests": 10,
+          "client_rebound": true
+        },
+        "I04": {
+          "exit": 0,
+          "count": 4,
+          "timeout_ms": 400,
+          "ndjson": "{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":1,\"sent\":true,\"received\":false,\"rtt_ms\":null,\"timeout\":true,\"status\":\"timeout\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":2,\"sent\":true,\"received\":true,\"rtt_ms\":0.438236,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":3,\"sent\":true,\"received\":false,\"rtt_ms\":null,\"timeout\":true,\"status\":\"timeout\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":4,\"sent\":true,\"received\":true,\"rtt_ms\":0.312570,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"summary\",\"link_id\":\"loopback\",\"attempts\":4,\"timeout_ms\":400,\"sent_count\":4,\"send_errors\":0,\"sample_count\":2,\"timeouts\":2,\"loss_rate\":0.500000,\"rtt_p50_ms\":0.312570,\"rtt_p95_ms\":0.438236,\"jitter_pairs\":1,\"jitter_ms\":0.125666}\n",
+          "recomputed": {
+            "schema_version": 1,
+            "type": "summary",
+            "link_id": "loopback",
+            "attempts": 4,
+            "timeout_ms": 400,
+            "sent_count": 4,
+            "send_errors": 0,
+            "sample_count": 2,
+            "timeouts": 2,
+            "loss_rate": "0.500000",
+            "rtt_p50_ms": "0.312570",
+            "rtt_p95_ms": "0.438236",
+            "jitter_pairs": 1,
+            "jitter_ms": "0.125666"
+          },
+          "requests": 4,
+          "client_rebound": true
+        },
+        "I05-again": {
+          "exit": 0,
+          "count": 4,
+          "timeout_ms": 200,
+          "ndjson": "{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":1,\"sent\":false,\"received\":false,\"rtt_ms\":null,\"timeout\":false,\"status\":\"send_error\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":2,\"sent\":false,\"received\":false,\"rtt_ms\":null,\"timeout\":false,\"status\":\"send_error\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":3,\"sent\":false,\"received\":false,\"rtt_ms\":null,\"timeout\":false,\"status\":\"send_error\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":4,\"sent\":false,\"received\":false,\"rtt_ms\":null,\"timeout\":false,\"status\":\"send_error\"}\n{\"schema_version\":1,\"type\":\"summary\",\"link_id\":\"loopback\",\"attempts\":4,\"timeout_ms\":200,\"sent_count\":0,\"send_errors\":4,\"sample_count\":0,\"timeouts\":0,\"loss_rate\":null,\"rtt_p50_ms\":null,\"rtt_p95_ms\":null,\"jitter_pairs\":0,\"jitter_ms\":null}\n",
+          "recomputed": {
+            "schema_version": 1,
+            "type": "summary",
+            "link_id": "loopback",
+            "attempts": 4,
+            "timeout_ms": 200,
+            "sent_count": 0,
+            "send_errors": 4,
+            "sample_count": 0,
+            "timeouts": 0,
+            "loss_rate": null,
+            "rtt_p50_ms": null,
+            "rtt_p95_ms": null,
+            "jitter_pairs": 0,
+            "jitter_ms": null
+          },
+          "audit": {
+            "socket": 1,
+            "bind": 1,
+            "connect": 1,
+            "random": 4,
+            "send": 4,
+            "poll": 0,
+            "recv": 0,
+            "close": 1,
+            "write": 2,
+            "finish": 1
+          }
+        },
+        "I05-mixed": {
+          "exit": 0,
+          "count": 5,
+          "timeout_ms": 200,
+          "ndjson": "{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":1,\"sent\":true,\"received\":true,\"rtt_ms\":10.000000,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":2,\"sent\":false,\"received\":false,\"rtt_ms\":null,\"timeout\":false,\"status\":\"send_error\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":3,\"sent\":true,\"received\":false,\"rtt_ms\":null,\"timeout\":true,\"status\":\"timeout\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":4,\"sent\":true,\"received\":true,\"rtt_ms\":30.000000,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":5,\"sent\":true,\"received\":true,\"rtt_ms\":20.000000,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"summary\",\"link_id\":\"loopback\",\"attempts\":5,\"timeout_ms\":200,\"sent_count\":4,\"send_errors\":1,\"sample_count\":3,\"timeouts\":1,\"loss_rate\":0.250000,\"rtt_p50_ms\":20.000000,\"rtt_p95_ms\":30.000000,\"jitter_pairs\":2,\"jitter_ms\":15.000000}\n",
+          "recomputed": {
+            "schema_version": 1,
+            "type": "summary",
+            "link_id": "loopback",
+            "attempts": 5,
+            "timeout_ms": 200,
+            "sent_count": 4,
+            "send_errors": 1,
+            "sample_count": 3,
+            "timeouts": 1,
+            "loss_rate": "0.250000",
+            "rtt_p50_ms": "20.000000",
+            "rtt_p95_ms": "30.000000",
+            "jitter_pairs": 2,
+            "jitter_ms": "15.000000"
+          },
+          "audit": {
+            "socket": 1,
+            "bind": 1,
+            "connect": 1,
+            "random": 5,
+            "send": 5,
+            "poll": 4,
+            "recv": 3,
+            "close": 1,
+            "write": 2,
+            "finish": 1
+          }
+        },
+        "I05-late_error": {
+          "exit": 3,
+          "stdout_bytes": 0,
+          "audit": {
+            "socket": 1,
+            "bind": 1,
+            "connect": 1,
+            "random": 2,
+            "send": 2,
+            "poll": 1,
+            "recv": 1,
+            "close": 1,
+            "write": 0,
+            "finish": 0
+          }
+        },
+        "I06": {
+          "exit": 0,
+          "count": 2,
+          "timeout_ms": 300,
+          "ndjson": "{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":1,\"sent\":true,\"received\":true,\"rtt_ms\":0.203679,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":2,\"sent\":true,\"received\":false,\"rtt_ms\":null,\"timeout\":true,\"status\":\"timeout\"}\n{\"schema_version\":1,\"type\":\"summary\",\"link_id\":\"loopback\",\"attempts\":2,\"timeout_ms\":300,\"sent_count\":2,\"send_errors\":0,\"sample_count\":1,\"timeouts\":1,\"loss_rate\":0.500000,\"rtt_p50_ms\":0.203679,\"rtt_p95_ms\":0.203679,\"jitter_pairs\":0,\"jitter_ms\":null}\n",
+          "recomputed": {
+            "schema_version": 1,
+            "type": "summary",
+            "link_id": "loopback",
+            "attempts": 2,
+            "timeout_ms": 300,
+            "sent_count": 2,
+            "send_errors": 0,
+            "sample_count": 1,
+            "timeouts": 1,
+            "loss_rate": "0.500000",
+            "rtt_p50_ms": "0.203679",
+            "rtt_p95_ms": "0.203679",
+            "jitter_pairs": 0,
+            "jitter_ms": null
+          },
+          "rejected": 8
+        },
+        "I07": {
+          "exit": 0,
+          "count": 1,
+          "timeout_ms": 500,
+          "ndjson": "{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":1,\"sent\":true,\"received\":true,\"rtt_ms\":0.161174,\"timeout\":false,\"status\":\"ok\"}\n{\"schema_version\":1,\"type\":\"summary\",\"link_id\":\"loopback\",\"attempts\":1,\"timeout_ms\":500,\"sent_count\":1,\"send_errors\":0,\"sample_count\":1,\"timeouts\":0,\"loss_rate\":0.000000,\"rtt_p50_ms\":0.161174,\"rtt_p95_ms\":0.161174,\"jitter_pairs\":0,\"jitter_ms\":null}\n",
+          "recomputed": {
+            "schema_version": 1,
+            "type": "summary",
+            "link_id": "loopback",
+            "attempts": 1,
+            "timeout_ms": 500,
+            "sent_count": 1,
+            "send_errors": 0,
+            "sample_count": 1,
+            "timeouts": 0,
+            "loss_rate": "0.000000",
+            "rtt_p50_ms": "0.161174",
+            "rtt_p95_ms": "0.161174",
+            "jitter_pairs": 0,
+            "jitter_ms": null
+          },
+          "cancelled_exit": 3,
+          "cancelled_bytes": 0,
+          "client_rebound": true
+        }
+      }
+    }
+  },
+  "expiry_command": ".venv/bin/python -B scripts/check_t05.py --expiry",
+  "expiry": {
+    "scenario": "I07",
+    "deadline_s": 45,
+    "supervisor_s": 55,
+    "elapsed_s": 45.048593,
+    "exit": 0,
+    "stdout_bytes": 0,
+    "ready_only": true,
+    "stop_signal": null,
+    "reaped": true,
+    "rebound": true
+  },
+  "limitations": [
+    "No WAN, namespace, traffic shaping or multi-link data.",
+    "Timeout measures missing valid round trips, without one-way attribution. Jitter uses adjacent valid samples.",
+    "Process-local budgets. Scheduling and blocking output can affect timings. External supervision required.",
+    "Correlation only, no authentication. Client 30 s deadline covered by scripted time only.",
+    "NDJSON verifier is test-only. No new Analyzer, full S1 sanitizer or tshark run."
+  ],
+  "s1_ordinary": {
+    "command": "make -B test",
+    "exit": 0,
+    "result": "PASS",
+    "wall_s": 2.616,
+    "suites": {
+      "header": {
+        "passed": 48,
+        "pytest_s": 0.13
+      },
+      "record": {
+        "passed": 41,
+        "pytest_s": 0.12
+      },
+      "cli_protocol": {
+        "passed": 261,
+        "pytest_s": 1.01
+      }
+    }
+  },
+  "known_answers": {
+    "method": "Offline stats driver, tests/test_probe_stats.py::test_vectors",
+    "input_ms": "1..20",
+    "expected_ms": [
+      10,
+      19,
+      1
+    ],
+    "observed_p50_p95_jitter_ms": [
+      10,
+      19,
+      1
+    ],
+    "result": "PASS"
+  },
+  "distinct_pytest": 700,
+  "independent_acceptance": {
+    "reviewer": "ChatGPT",
+    "source": "Independent results relayed and confirmed by the project owner",
+    "date": "2026-12-13",
+    "verdict": {
+      "subtasks": "S3.1–S3.5 PASS",
+      "S3": "PASS",
+      "R08": "PASS",
+      "T05": "PASS",
+      "requirements_passed": 13,
+      "requirements_total": 13,
+      "scope": "Local loopback and failure behavior only",
+      "blocking_product_defects": 0,
+      "unresolved_product_test_failures": 0,
+      "subsequent_stages": "S4–S8 TODO"
+    },
+    "environment": {
+      "platform": "Linux container",
+      "gcc": "14.2.0",
+      "make": "4.4.1",
+      "python": "3.13.5",
+      "pytest": "9.0.2"
+    },
+    "archive": {
+      "bytes": 311479,
+      "entries": 54,
+      "crc": "54/54",
+      "sha256": "56a8ed5d8d2d22f355f3c44593a96477179ac90dd552a1dbc72a0ce1209bc6b1",
+      "manifest": "53/53",
+      "duplicate_or_unsafe_paths": 0,
+      "diff_sha256": "fcdfdb5688e72b015516e88019b0d99f46e2618fc99d95c83ec802ff126bb046",
+      "reverse_then_forward": "PASS",
+      "rebuilt_manifest": "53/53",
+      "historical_public_files": "39/39",
+      "probe_sources_and_headers": "10/10",
+      "history_exclusions": "REQUIREMENTS.md and DEVELOPMENT_PLAN.md absent from the prior joint archive",
+      "final_manifest": "53/53"
+    },
+    "regression": {
+      "distinct_pytest": 700,
+      "passed": 700,
+      "strict_warnings": 0,
+      "sanitizer": [
+        "ASan",
+        "UBSan",
+        "detect_leaks=1",
+        "-no-pie"
+      ],
+      "sanitizer_diagnostics": 0,
+      "commands": [
+        {
+          "command": "make -B test-probe",
+          "wall_s": 21.808,
+          "exit": 0,
+          "passed": 350
+        },
+        {
+          "command": "make -B test-probe-sanitize",
+          "wall_s": 24.051,
+          "exit": 0,
+          "passed": 350
+        },
+        {
+          "command": "make -B test",
+          "wall_s": 9.512,
+          "exit": 0,
+          "passed": 350
+        }
+      ],
+      "suites": [
+        "wire",
+        "server",
+        "client",
+        "stats",
+        "integration"
+      ],
+      "passed_per_build": [
+        48,
+        104,
+        158,
+        32,
+        8
+      ],
+      "ordinary_pytest_s": [
+        0.13,
+        0.65,
+        3.62,
+        0.17,
+        6.79
+      ],
+      "sanitize_pytest_s": [
+        0.36,
+        1.2,
+        4.5,
+        0.85,
+        6.83
+      ],
+      "s1_ordinary": {
+        "suites": [
+          "header",
+          "record",
+          "cli_protocol"
+        ],
+        "passed": [
+          48,
+          41,
+          261
+        ],
+        "pytest_s": [
+          0.82,
+          0.81,
+          2.22
+        ]
+      }
+    },
+    "recomputation": {
+      "offline_report_check": "PASS",
+      "method": "Independent integer arithmetic for all counts, loss, p50, p95, jitter and pairs",
+      "ordinary_log_matches": "9/9",
+      "sanitize_log_matches": "9/9",
+      "archived_batches_including_repeats": "32/32",
+      "independent_batches": "16/16",
+      "review_script_retry": "Initial filter selected a non-JSON heading. Corrected the filter and verified all results without changing source or evidence."
+    },
+    "loopback_both_builds": {
+      "I01": {
+        "sent": 5,
+        "received": 5,
+        "timeouts": 0,
+        "loss_rate": 0
+      },
+      "I02": {
+        "sent": 3,
+        "received": 0,
+        "timeouts": 3,
+        "loss_rate": 1
+      },
+      "I03": {
+        "sent": 10,
+        "received": 7,
+        "timeouts": 3,
+        "loss_rate": 0.3
+      },
+      "I04": {
+        "sent": 4,
+        "received": 2,
+        "timeouts": 2,
+        "loss_rate": 0.5
+      }
+    },
+    "rtt_ms": {
+      "columns": [
+        "p50",
+        "p95",
+        "jitter"
+      ],
+      "I01_ordinary": [
+        "0.120218",
+        "0.437327",
+        "0.173069"
+      ],
+      "I01_sanitize": [
+        "0.127528",
+        "0.134589",
+        "0.009882"
+      ],
+      "I03_ordinary": [
+        "0.201518",
+        "0.779643",
+        "0.122924"
+      ],
+      "I03_sanitize": [
+        "0.197632",
+        "1.856505",
+        "0.569672"
+      ]
+    },
+    "I05_mixed_injection": {
+      "loss_rate": 0.25,
+      "p50_ms": 20,
+      "p95_ms": 30,
+      "jitter_ms": 15
+    },
+    "ordinary_server_expiry": {
+      "deadline_s": 45,
+      "supervisor_s": 55,
+      "elapsed_s": 45.023278,
+      "exit": 0,
+      "stdout_bytes": 0,
+      "ready_only": true,
+      "stop_signal": null,
+      "reaped": true,
+      "rebound": true
+    },
+    "extra_ordinary_c_loopback": {
+      "included_in_pytest_count": false,
+      "count": 100,
+      "timeout_ms": 100,
+      "sent_count": 100,
+      "sample_count": 100,
+      "send_errors": 0,
+      "timeouts": 0,
+      "loss_rate": "0.000000",
+      "jitter_pairs": 99,
+      "rtt_p50_ms": "0.105035",
+      "rtt_p95_ms": "0.176911",
+      "jitter_ms": "0.086559",
+      "client_wall_s": 9.930181,
+      "ndjson_lines": 101,
+      "ndjson_bytes": 14452,
+      "client_exit": 0,
+      "server_exit": 0,
+      "server_rebound": true
+    },
+    "static_analysis": {
+      "gcc_fanalyzer_files": [
+        "probe_wire.c",
+        "probe_common.c",
+        "probe_server.c",
+        "probe_client.c",
+        "probe_run.c",
+        "probe_stats.c"
+      ],
+      "all_exits_zero": true,
+      "diagnostics": 0,
+      "product_binaries_checked": 4,
+      "tools": [
+        "nm",
+        "strings"
+      ],
+      "test_switches_or_wrappers_found": false,
+      "remaining_probe_processes": 0
+    },
+    "limitations": [
+      "Correlation without authentication or encryption. Per-process limits and no hard real-time guarantee. Output poll/write race and potential blocking.",
+      "Round-trip loss gives no one-way attribution. Active and passive RTT remain separate. Test-only NDJSON checker.",
+      "No full 30 s client wall-clock expiry, namespace, veth, netem, multi-link or WAN experiment. Namespace compatibility deferred to S4.",
+      "No full S1 sanitizer, S2 or tshark rerun. Full local Git object store and live remote were outside independent review. No production safety or performance guarantee."
+    ]
+  }
+}

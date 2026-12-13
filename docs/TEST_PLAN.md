@@ -2,7 +2,88 @@
 
 表中指标为验收目标。测试报告须记录命令、版本、样本、实际结果和失败。
 
-## 2026-12-13 · S3.3、S3.4 独立技术验收 PASS
+## 2026-12-13 · S3 最终技术验收 PASS
+
+项目负责人确认 ChatGPT 已完成 S3.5 源码审核、独立测试及 S3 工程验收。S3.1–S3.5、S3、R08、T05 全部 PASS。下方追踪表的 13 项要求均通过，T05 限开发计划规定的本地回环和失败行为。保留原验收目标中的 localhost/namespace 表述，namespace 兼容性留待 S4。S4–S8 TODO。无阻塞性产品缺陷或未解决的产品测试失败。
+
+以下结果由负责人转达，独立环境为 Linux 容器、GCC 14.2.0、GNU Make 4.4.1、Python 3.13.5、pytest 9.0.2。原审核包 311479 B，CRC 54/54、清单 53/53，重复及非法路径 0。独立目录反向和正向应用 S3.5 差异后清单仍为 53/53。用上轮两份审核材料重建基线，可比公开文件 39/39 一致，含探针 C 源码及头文件 10/10。上轮联合包未含 REQUIREMENTS.md 和 DEVELOPMENT_PLAN.md，两者未计入 39 项。
+
+| 独立测试 | 普通构建 | ASan、UBSan 和泄漏检测 |
+|---|---|---|
+| Wire | 48/48，0.13 s | 48/48，0.36 s |
+| Server | 104/104，0.65 s | 104/104，1.20 s |
+| Client | 158/158，3.62 s | 158/158，4.50 s |
+| Stats | 32/32，0.17 s | 32/32，0.85 s |
+| Integration | 8/8，6.79 s | 8/8，6.83 s |
+| 探针合计 | 350/350 | 350/350 |
+| S1 Header、Record、CLI 与协议 | 48/48、41/41、261/261，分别 0.82、0.81、2.22 s | 未重跑 |
+
+`make -B test-probe`、`make -B test-probe-sanitize`、`make -B test` 分别耗时 21.808、24.051、9.512 s，均退出 0。700 个不同 pytest 用例全部通过。严格编译零警告，检测保留 detect_leaks=1 和探针专用 -no-pie，未见检测诊断。额外实验和重复构建不计入 700 项。
+
+离线执行 scripts/check_t05.py 通过。独立整数核验脚本首次误选非 JSON 标题，修正筛选后普通及检测报告各 9/9 场景与归档日志一致。归档中含复测的 32 个完整批次及独立运行的 16 个完整批次，尝试、发送、有效回复、失败、超时、丢失比例、p50、p95、抖动及配对数均重算一致。未改产品或原始证据。[T05 报告](../reports/S3_t05.json) 将独立证据保存在 `independent_acceptance`，原始 Codex 数据保留在 `runs` 等原字段。
+
+两种构建下 I01 发 5 收 5，I02 发 3 全超时，I03 发 10 收 7，I04 发 4 收 2。丢失比例依次为 0、1、0.3、0.5。I05 混合注入轨迹丢失比例 0.25，p50/p95/jitter 为 20/30/15 ms。
+
+| 独立实测场景 | p50 ms | p95 ms | jitter ms |
+|---|---:|---:|---:|
+| I01 普通 | 0.120218 | 0.437327 | 0.173069 |
+| I01 检测 | 0.127528 | 0.134589 | 0.009882 |
+| I03 普通 | 0.201518 | 0.779643 | 0.122924 |
+| I03 检测 | 0.197632 | 1.856505 | 0.569672 |
+
+独立普通 Server 固定截止 45 s，外部监督 55 s，45.023278 s 后正常回收，无外部停止信号，退出 0，stdout 为空，stderr 仅 READY，端口可重绑。另用普通正式 C 双端执行 N=100、T=100 ms，100 次全部发出并收到有效回复，无发送失败或超时，丢失比例 0.000000，99 对，p50/p95/jitter 为 0.105035/0.176911/0.086559 ms。客户端耗时 9.930181 s，NDJSON 101 行、14452 B。两端退出 0，服务端端口可重绑。
+
+严格 GCC -fanalyzer 逐一检查 src/ 下的 probe_wire.c、probe_common.c、probe_server.c、probe_client.c、probe_run.c、probe_stats.c，均退出 0 且无诊断。nm、strings 检查四个正式二进制，未见 CLIENT_SCENARIO、PROBE_SCENARIO 或测试包装符号。结束时清单仍为 53/53，无残留探针进程。
+
+**验收限制**　nonce 无认证或加密能力，预算限单进程，用户态测量无硬实时保证，输出 poll/write 有竞争和阻塞风险。主动往返丢失不能归因于单向链路，主动 RTT 与 S2 被动 TCP RTT 分开。验收器仅供测试。未等待客户端完整 30 秒自然截止，未验证 namespace、veth、netem、多链路或真实 WAN。未重跑 S1 全套检测、S2 全量或 tshark。独立审核未直接核验本地完整 Git 对象库及实时远端。结果不构成生产安全或性能保证。
+
+## 2026-12-13 · R08/T05 综合验证（S3.5，验收前本地记录）
+
+下表记录 Codex 验收前的本地自测，独立验收结果见上文。原验收目标表保留 localhost/namespace 表述。依据开发计划，S3 在自有 127.0.0.1 端点上验证主动探测及失败行为，结合确定性故障轨迹。namespace、veth、netem 和多链路环境归 S4，本轮未覆盖。
+
+### 命令与证据索引
+
+使用 WSL2 Ubuntu 24.04.5、GCC 13.3.0、GNU Make 4.3、Python 3.12.3、pytest 9.2.0。所有命令均从项目根目录运行。仅在获得本机实验授权后运行 P、I、E。表中 P 与 I 各表示两条命令，均实际执行。时间为命令墙钟秒数。
+
+| 代号 | 命令 | 实测 |
+|---|---|---|
+| P | `make -B test-probe` 与 `make -B test-probe-sanitize` | 350/350（13.904 s）与 350/350（18.190 s），均退出 0 |
+| I | `make -B test-probe-integration` 与 `make -B test-probe-integration-sanitize` | 8/8（7.961 s）与 8/8（8.405 s），均退出 0，已含于 P |
+| E | `make -B build/probe_server` 后执行 `.venv/bin/python -B scripts/check_t05.py --expiry` | 普通服务端自然到期，监督命令 45.087 s，均退出 0 |
+| V | `.venv/bin/python -B scripts/check_t05.py` | 离线复核两组各 8 个完整批次、1 个硬错误及独立到期记录，退出 0 |
+| S | `make -B test` | 离线 S1 普通 48 + 41 + 261 = 350，2.616 s，退出 0 |
+
+P 每种构建都运行 Wire 48、Server 104、Client 158、Stats 32、Integration 8。每组 pytest 耗时（普通 / 检测，秒）分别为 0.08 / 0.43、0.63 / 1.44、3.61 / 4.80、0.13 / 1.09、6.79 / 6.88。保留严格 C11、ASan、UBSan、detect_leaks=1、探针专用 -no-pie 和测试专用 poll、__poll_chk 包装。未见警告、检测诊断、失败或跳过。既有 692 项加综合 8 项为 700 个不同 pytest 用例。分组、构建、重放、自然到期和固定种子样本不重复累计。首次 I 两组各 7 项通过，追加 READY 丢失后的清理测试后两组各 8 项通过。
+
+### R08/T05 追踪表
+
+测试名按所在文件分组。W、S、C、M、I 分别指 [Wire](../tests/test_probe_wire.py)、[Server](../tests/test_probe_server.py)、[Client](../tests/test_probe_client.py)、[Stats](../tests/test_probe_stats.py)、[Integration](../tests/test_probe_integration.py)。每行证据指向 [S3_t05.json](../reports/S3_t05.json) 的 `runs.{ordinary,sanitize}.observations` 场景键或 `suites` 分组。E 另见 `expiry`。表中结果来自本轮，历史独立审核分列在后。
+
+| 要求 | 实际测试及方式 | 命令 | 预期 | 实际结果 | 证据 | 本地 |
+|---|---|---|---|---|---|---|
+| 受控 UDP Echo | I test_I01_products，正式双 C 端经 READY 同步 | P、I | 5 次收发，零失败、零超时 | 5/5，丢失 0，4 对，双端退出 0，服务端 stdout 空、端口重绑成功 | I01 | PASS |
+| 授权端点 | S test_reject_before_socket、C test_rejected、test_ignore_then_valid，离线断言并结合异源实包 | P | 非授权参数建 socket 前拒绝，错源不采纳 | 参数拒绝退出 2，socket 计数 0，错源被忽略 | server、client、I04 | PASS |
+| nonce、序号及方向 | W test_vectors 与 C 驱动 contracts、I test_I04_isolation | P、I | 标识逐字节匹配，错误方向、长度及未来序号无效 | 错包后仍能接受当前正确回复，4 次仅 2、4 有效 | wire、I04 | PASS |
+| 超时 | I test_I02_silent、C test_deadline 的 invalid_stream 轨迹 | P、I | 静默时只发一次，无效回复不续期 | 收到 3 个连续请求，全超时，退出 0，丢失 1，三个时间指标 null，配对 0。轨迹 5 次无效接收后超时 | I02、client | PASS |
+| 迟到 | C test_loopback_previous、I test_I04_isolation，下一请求到达后回前一包 | P、I | 不能补记前次或计入当前 | 1 超时不变，2 仅收当前回复 | I04、client | PASS |
+| 重复 | 同上，在第 3 次送回第 2 次成功包及旧标识 | P、I | 不增加样本或触发额外请求 | 3 超时，4 恢复，共 2 样本，4 个请求 | I04、client | PASS |
+| 零成功发送 | I test_I05_send_outcomes，离线 EAGAIN | P、I | N>0，S=0，丢失及时间指标均 null | 4 次发送错误，0 成功、0 超时、0 样本，均 null | I05-again | PASS |
+| 发送错误 | 同一测试离线注入 ENOBUFS、后续 ECONNREFUSED，C test_loopback_injected_first_send 结合静默回环 | P、I | 可恢复错误分行，硬错误弃批 | 混合 1 次发送错误，硬错误退出 3 且 stdout 0 B。混合回环首发失败，第二次超时 | I05-mixed、I05-late_error、client | PASS |
+| 丢失分母 | I test_I03_selected_loss，Python 对 3、6、9 静默，结合 I05 | P、I、V | 仅用成功发送作分母 | 真实 3/10 = 0.300000，离线 1/4 = 0.250000，均与独立重算一致 | I03、I05-mixed | PASS |
+| 主动 RTT | I test_I01_products、C test_deadline，实测及精确时间注入 | P、I | 0 ≤ RTT < T | 实测 5 个均低于 500 ms。轨迹 0 和 D−1 ns 接受，D、D+1 ns 拒绝 | I01、client | PASS |
+| 抖动和百分位 | M test_vectors、test_batch，I01/I03 实测逐行复算 | P、V | 最近秩，按原序跨缺失取相邻有效差 | 已知 10、30、20 ms 得 20/30/15 ms，1…20 ms 得 10/19/1 ms，实测两组也相符 | known_answers、I05-mixed、I01、I03 | PASS |
+| 资源和清理 | I test_I07_stop_and_recover、test_I07_lost_ready，S test_trace、test_loopback_conflict、test_loopback_hangup，C test_limits、test_once、test_fatal、test_loopback_pipe | P、I、E | 限时限次，冲突、断管和异常信号可识别，FD 平衡 | 轨迹核查 Client 30 s、100 次、100 ms、随机 16 次、等待 256 次，Server 45 s、4096 包、8192 轮、100 回复及 50 ms。冲突、断管、HUP 退出 3，停止后重绑及复用成功，监督回收成功 | I07、expiry、server、client | PASS |
+| NDJSON 及复现 | I test_I06_real_batch_mutations、M test_test_oracle_rejects_mutations、test_discard_failed_output，实际批次与测试侧变异分开 | P、I、V | N 条连续记录加唯一末行，错误批次拒收 | 两条实测加汇总，测试侧拒绝截断、缺/重复汇总、重键、错序、错计数、错比例、非零退出 8 种情况。两种构建逐行复算一致 | I06、stats | PASS |
+
+### 观测与复现限制
+
+I01 普通与检测的 p50/p95/jitter 分别为 0.128857/0.196579/0.049891 和 0.139560/0.146662/0.007642 ms。I03 依次为 0.177953/0.297446/0.051273 和 0.194107/0.229925/0.033535 ms。按 [测试侧验收器](../tests/probe_oracle.py) 独立核对严格 UTF-8、LF、键集、类型、null、六位小数、每行 512 B 和全批 64 KiB 限制，以 Decimal 和 Fraction 重算。不固定回环 RTT。I05 属于链接包装下的确定性轨迹。I06 变异只测试验收器，未实现 Python 产品导入层。
+
+普通服务端由 55 秒墙钟监督，自启动到回收 45.048593 秒，无停止信号，退出 0，stderr 只有 READY，stdout 为空，原端口重新绑定成功。Client 全局截止仅经确定性轨迹验证。六个探针 C 源文件逐一严格 GCC -fanalyzer 退出 0，四个普通及检测正式二进制未发现测试包装符号或场景开关。源码核对随机源失败路径，未发现固定值回退。
+
+仅在授权实验内执行 `.venv/bin/python -B scripts/check_t05.py --replay` 可在离线核验后重建两组 I。实测两组各 8 项通过。报告中的 NDJSON 保留本轮 P 原值，复现时比较语义、计数、每批重算和确定性答案。临时端口与时延允许变化。单进程限额、调度与输出阻塞风险见架构第 6 节。未重跑 S1 全套检测、S2 或 tshark，未使用真实企业流量、WAN 或 namespace。
+
+## 2026-12-13 · S3.3、S3.4 独立技术验收 PASS（当时状态）
 
 负责人确认 ChatGPT 已完成客户端、主动测量统计与 NDJSON 汇总的联合源码审核和独立测试。S3.3、S3.4 均为 PASS，历史 F01、F02 修复获认可，无阻塞性缺陷或未解决的测试失败。S3 仍为 IN_PROGRESS，R08、T05 未整体验收，S3.5 及 S4–S8 为 TODO。
 
