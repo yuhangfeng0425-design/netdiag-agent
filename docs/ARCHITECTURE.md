@@ -1,6 +1,6 @@
 # NetDiag Agent — 系统架构与技术设计
 
-S1 已通过验收。第 4 节是已实现的 C 解析接口，S2.1 数据导入已通过独立审核和负责人验收，范围限于第 4.3 节及测试计划所列验证。S2.2 证据与资格已通过独立审核和负责人验收。S2.3–S2.6 已验收，含 F07、F08 修复。S2.7 和 S3–S8 未启动。其余模块按设计基线描述。接口调整需同步测试和文档，不改变冻结功能范围。
+S1 已通过验收。第 4 节是已实现的 C 解析接口，S2.1 数据导入已通过独立审核和负责人验收，范围限于第 4.3 节及测试计划所列验证。S2.2 证据与资格已通过独立审核和负责人验收。S2.3–S2.6 已验收，含 F07、F08 修复。S2.7 统一入口与证据绑定通过独立审核和负责人验收。S2.1–S2.7、S2、R03、T04 均为 PASS。S3–S8 未启动。其余模块按设计基线描述。接口调整需同步测试和文档，不改变冻结功能范围。
 
 ## 1. 技术选型
 WSL2 Ubuntu（先验证 network namespace/netem；不支持则使用独立 Linux VM），C11/GCC/Make、GDB、ASan/UBSan；Python 3.11+、venv、pytest、Streamlit；Wireshark/tshark 作参考验证、tcpdump 生成授权实验 PCAP、iproute2/netem/iperf3 作实验工具。核心报文解析不依赖 libpcap、Scapy 或 tshark。LLM 使用支持原生工具调用的 OpenAI 或 DeepSeek API，由配置选择，首版只需一种真实提供方；不引入 LangChain 等框架。模型版本与依赖在实际实现时记录。
@@ -58,7 +58,7 @@ docs/            公开设计文档
 
 ### 4.3 Python 导入边界（S2.1）
 
-Linux/WSL，Python 3.11+，依赖 procfs 和本地普通文件。`analyzer.load_capture(path: Path, *, limits: ParserLimits) -> Capture` 仅返回完整的不可变 records 元组。`validate_record(obj: object, expected_id: int) -> PacketRecord` 处理单个已解码对象，原始 JSON 重复键在解码时检查。PacketRecord 保留 S1 的全部 23 键、文件顺序、整数纳秒、零和 null。流、TCP 及 RTT 仍属后续设计。
+Linux/WSL，Python 3.11+，依赖 procfs 和本地普通文件。`analyzer.load_capture(path: Path, *, limits: ParserLimits) -> Capture` 仅返回完整的不可变 records 元组。`validate_record(obj: object, expected_id: int) -> PacketRecord` 处理单个已解码对象，原始 JSON 重复键在解码时检查。PacketRecord 保留 S1 的全部 23 键、文件顺序、整数纳秒、零和 null。成功导入的 Capture 是第 5 节统一分析入口的输入。
 
 父进程只读非阻塞打开输入，fstat 检查普通文件，必要时将描述符移至 3 以上。仅传递指定 FD。通过固定解释器和启动文件以 -I -S -B、参数数组、独立会话、DEVNULL stdin 和最小环境启动，无 shell 或 preexec_fn。启动文件复核预算并设置子进程限制，成功后 execve 固定 build/packet_parser，使用 --input /proc/self/fd/N。配置或执行失败退出 125。项目安装目录和 Python 解释器属于可信边界，不能由不可信调用方写入。生产接口无程序选择参数。
 
@@ -117,7 +117,7 @@ summary.records 等于 port_packets、icmp_packets 和 excluded 之和。排除�
 
 **关闭。** 每个方向保留首个 FIN 和首次匹配确认的编号。只接受后续反向带 ACK 且恰好确认 FIN 末端的包。FIN 可同时确认对端 FIN。已发送 FIN 的一侧后续普通 ACK 还须序号为自身 FIN 末端且无数据。重复同序号同长度 FIN 不覆盖首证据。一个 FIN 为 one_fin，两侧 FIN 缺任一确认是 both_fins_unconfirmed，两侧各自获确认才为 complete。相互矛盾的 FIN 或 FIN 后数据将相关观察标为歧义。RST 独立于 FIN 状态。
 
-**保守归属。** 活跃期间意外 SYN、冲突控制标志或竞争的有效回复会停止本流后续可靠归属，保留既有可证实事件。复用时按方向记录既往初始序号、期望确认末端和握手两端末端组合。相同初始序号或末端会留下限制，既有组合不能再次当作新握手的充分回复。复用后握手期间仅在反向 RST 带精确 ACK 且初始序号及末端均未复用时归属。握手后普通包及关闭控制还要求序号和确认号匹配已知 SYN 或 FIN 末端。数据传输后超出这些关系的包可能被保守排除。旧报文与新报文完全重合时无法从单点元数据证明真实归属。未实现数据序号区间跟踪、异常判断及 RTT。
+**保守归属。** 活跃期间意外 SYN、冲突控制标志或竞争的有效回复会停止本流后续可靠归属，保留既有可证实事件。复用时按方向记录既往初始序号、期望确认末端和握手两端末端组合。相同初始序号或末端会留下限制，既有组合不能再次当作新握手的充分回复。复用后握手期间仅在反向 RST 带精确 ACK 且初始序号及末端均未复用时归属。握手后普通包及关闭控制还要求序号和确认号匹配已知 SYN 或 FIN 末端。数据传输后超出这些关系的包可能被保守排除。旧报文与新报文完全重合时无法从单点元数据证明真实归属。连接切分只处理控制关系。数据序号与事件由 5.3 跟踪，5.4 复用这些观察估算 RTT。
 
 **历史部分握手与 RST。** 每流分别保存 (实际方向, ACK, SYN+ACK 末端) 和 (实际方向, RST 序号, 有效 ACK 或 None) 首次出现的实例号。孤立回复也保留观察到的关系，不补造初始 SYN。与历史实例相同的关系标 possible_previous_instance，不可确立新实例握手或重置。当前实例重复与独立新回复仍分别处理。
 
@@ -144,6 +144,14 @@ packet_count 为实例已归属报文数。events 为序号消耗观察或停止
 RttSample 记录连接键、发送方向、两个本地编号、发送区间与整数纳秒差。仅取文件顺序更晚的确认。负差、零差（可能受分辨率限制）及两者间捕获时钟倒退均排除，倒退检查覆盖全文件，可能连带排除无关流。按 ACK 编号输出样本。每实例汇总数量、最小、最大和 Fraction 精确均值，无样本时数量为 0、其余为 None。数值包含采样位置、延迟确认、时钟误差及观察不完整的影响，不能等同于网络传播时延。
 
 exclusions 保留上游未归属及停止原因，并对未推进的 ACK、无匹配推进的发送和未采纳的推进窗口各记一次判断。按 reason 汇总，单位为判断次数，同包可涉及多项。详细重叠证据沿 tcp_analysis 回查。n 条记录耗时 O(n log n)，额外空间 O(n)，无发送与确认的笛卡尔积。
+
+### 5.5 统一分析入口（S2.7）
+
+`analyze_capture(capture: Capture, *, segment_limit: int = 100000) -> AnalysisResult` 仅接收同一次成功导入的不可变批次。保留 100000 条上限及 5.3 每方向段上限，进一步缩小段预算只影响序号及下游推断。导入失败不会进入分析。入口按顺序各调用一次 build_flows、split_connections、analyze_tcp、estimate_rtt。既有导入超时和子进程资源限制只在导入阶段生效。
+
+冻结的 AnalysisResult 只持有 rtt，沿 rtt.tcp_analysis → tcp.connections → connections.flows → flows.index 取回原链。只读属性 tcp、connections、flows、summary、index 均引用同一批次。flows.icmp 为独立统计，summary.exclusions、connections.events、tcp.unassigned、各实例 limitations 和 rtt.exclusions 保留各自口径。编号只能由所属结果的 index.lookup 查询。调用者应通过入口构建结果，不拼接手工构造的内部表。该接口没有外部序列化契约。若以后编码 JSON，须为 Fraction 均值明确选择分子分母或带精度约定的数值转换。
+
+统一视图只额外持有一个引用，不复制报文或再建全捕获索引。常规哈希条件下整条分析流水线耗时 O(n log n)、空间 O(n)，沿用 5.3 的碰撞及证据缺口限制。
 
 ### 分析约束
 - 双向流键：协议 + 排序后的 IP/port 端点对；保留方向，ICMP 不伪造端口，必要时仅单独统计。对 TCP 多次连接用 SYN/结束状态切分，不能确定时标注歧义。

@@ -1,5 +1,6 @@
-"""Bounded local PCAP import, evidence lookup and packet eligibility."""
+"""Bounded PCAP import and capture-local network analysis."""
 
+from .analysis import AnalysisResult, analyze_capture
 from .connections import (
     CloseObservation, CloseState, ConnectionKey, EventKind, FinObservation,
     HandshakeObservation, HandshakeState, Limitation, TcpConnection, TcpConnectionEvent,
@@ -33,4 +34,4 @@ __all__ = ("Capture", "PacketRecord", "ParserLimits", "ParserError", "SchemaErro
            "Coverage", "SequenceInterval", "SequenceTracker", "unwrap_seq", "AckKind",
            "Overlap", "TcpAck", "TcpAnalysis", "TcpAnalysisTable", "TcpEvent", "TcpExclusion",
            "analyze_tcp", "RttAnalysis", "RttExclusion", "RttSample", "RttSummary",
-           "estimate_rtt")
+           "estimate_rtt", "AnalysisResult", "analyze_capture")

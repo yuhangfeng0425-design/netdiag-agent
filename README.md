@@ -2,7 +2,7 @@
 
 **AI-Powered Network Diagnostics for SD-WAN**
 
-**S1 PASS · Classic PCAP parser accepted** · V1.0 remains in development. S2.1 import passed independent review. S2.2 evidence lookup and eligibility passed independent review. S2.3 flow statistics passed review. S2.4 connection fixes, S2.5 TCP indicators and S2.6 passive RTT estimates passed independent review (496 Analyzer tests, 261 CLI tests). S2 acceptance and S3–S8 remain pending.
+**S1 and S2 PASS** · S2.1–S2.7, R03 and T04 passed independent review and owner acceptance. The independent review covered 522 Analyzer tests in three groups and 350 ordinary S1 tests. See the [test plan](docs/TEST_PLAN.md) for the interrupted first run, timings and scope. S3–S8 remain pending.
 
 An independent engineering prototype combining a C/Linux packet parser, network diagnostics and an evidence-driven AI agent for enterprise WAN troubleshooting. It is not a production SD-WAN controller and is not affiliated with a network vendor.
 
@@ -124,6 +124,33 @@ rtt = estimate_rtt(tcp)
 Each sample links one data segment to a later reverse pure ACK that advances over exactly that interval. The estimator excludes overlapping sends before confirmation, uncertain ownership, control segments and nonpositive time deltas. Capture location, clock quality and delayed ACKs affect the observed interval. Connection summaries use integer nanoseconds and an exact fractional mean. With no samples, count is zero and all three metrics are `None`. See `rtt.exclusion_counts` for decision counts.
 
 Run `.venv/bin/python -m pytest -q tests/test_analyzer_rtt.py` after building the parser.
+
+### Analyze one capture (S2.7, accepted)
+
+After generating the synthetic file in Setup, run this from the project root.
+
+```bash
+.venv/bin/python - <<'PYTHON'
+from pathlib import Path
+from analyzer import ParserLimits, analyze_capture, load_capture
+
+capture = load_capture(Path("build/record-fixtures/multiple.pcap"), limits=ParserLimits())
+result = analyze_capture(capture)
+print(result.summary.records, result.summary.excluded)  # 3 3
+print(result.index.lookup(1).parse_status)  # malformed
+print(len(result.flows.flows), len(result.rtt.samples))  # 0 0
+PYTHON
+```
+
+The record-boundary example has no eligible transport flow. For a labelled mix of traffic, run the [T04 replay](reports/S2_t04.json) below. The same capture backs `result.flows`, `result.connections`, `result.tcp` and `result.rtt`. Keep IDs local to that result. Exact means use `Fraction`, which needs an explicit representation before JSON encoding.
+
+```bash
+make build/packet_parser build/test_cli_faults
+.venv/bin/python -m pytest -q tests/test_analyzer_*.py
+.venv/bin/python -B scripts/check_t04.py
+```
+
+The local integration run passed 522 Analyzer tests and the ordinary S1 suite passed 350 tests. See the [test plan](docs/TEST_PLAN.md) for scopes and independent review status.
 
 ### Tests
 

@@ -1,0 +1,1879 @@
+{
+  "requirement": "R03",
+  "test": "T04",
+  "status": "PASS",
+  "date": "2026-12-13",
+  "baseline": "7a9e3fc4ba7445eef86e63e24dfec28138315617",
+  "executor": "Codex local",
+  "environment": {
+    "system": "Linux",
+    "python": "3.12.3",
+    "gcc": "13.3.0",
+    "pytest": "pytest 9.2.0"
+  },
+  "scope": "Synthetic PCAP via real C CLI, load_capture and analyze_capture. No random inputs.",
+  "method": {
+    "fixtures": "tests/t04_cases.py CASES with tests/flow_samples.py frame and scripts/generate_pcap_fixtures.py header",
+    "comparison": "Manual labels only. Exact equality for selected fields. Differences lists mismatched fields. Statistics are contextual observations, excluded from scoring.",
+    "evidence": "IDs are local to the named case and capture. In SCOPE the second file provides only a separate ID 1 for the identity check.",
+    "totals": "records, port flow packets, ICMP packets, excluded records",
+    "flows": "protocol, local IDs, captured bytes, original bytes. Directions follow these IDs.",
+    "instances": "flow ID, instance number, packet IDs",
+    "controls": "handshakes: state, SYN, reply, final ACK IDs. closes: state and FIN/ACK pairs. resets: ID and direction.",
+    "signals": "Five candidate kinds only. Exact multiset match by scenario, kind, packet ID and ordered supporting IDs. Hits are the intersection, excess observed entries are false positives and missing expected entries are misses. Empty lists are explicit negatives. No true-negative rate or traffic accuracy inferred.",
+    "timing": "rtt_ns lists send ID, ACK ID, integer ns. Maximum absolute error uses matching scenario and packet pairs. Exclusion counts are decisions, distinct primary IDs are deduplicated within each scenario.",
+    "replay": "Run python3 scripts/check_t04.py after building the CLI. Only observations are compared. Timings, environment and historical reviews are not regenerated."
+  },
+  "local_commands": [
+    {
+      "command": "make build/packet_parser build/test_cli_faults",
+      "result": "up to date",
+      "exit": 0
+    },
+    {
+      "command": ".venv/bin/python -m pytest -q tests/test_analyzer_integration.py",
+      "passed": 26,
+      "seconds": 1.26,
+      "exit": 0,
+      "included_in": "Analyzer"
+    },
+    {
+      "command": ".venv/bin/python -m pytest -q tests/test_analyzer_*.py",
+      "passed": 522,
+      "seconds": 40.14,
+      "exit": 0
+    },
+    {
+      "command": "make test",
+      "passed": 350,
+      "exit": 0,
+      "groups": [
+        {
+          "name": "Header",
+          "passed": 48,
+          "seconds": 0.21
+        },
+        {
+          "name": "Record",
+          "passed": 41,
+          "seconds": 0.12
+        },
+        {
+          "name": "CLI",
+          "passed": 261,
+          "seconds": 1.04
+        }
+      ]
+    }
+  ],
+  "pipeline": {
+    "method": "100000 synthetic records, 49999 pairs checked at 2 ns. perf_counter_ns and Linux ru_maxrss around analyze_capture after import. RSS increase is a process high-water mark delta.",
+    "exit": 0,
+    "scope": "analyze_capture only",
+    "records": 100000,
+    "bytes": 7050023,
+    "samples": 49999,
+    "elapsed_ns": 2577238516,
+    "rss_before_kib": 86580,
+    "rss_peak_kib": 145736,
+    "rss_increase_kib": 59156
+  },
+  "history": {
+    "reviewer": "ChatGPT independent review reported by owner, S2.3-S2.6 only",
+    "accepted": "S2.1-S2.6",
+    "analyzer_passed": 496,
+    "cli_passed": 261,
+    "extra_checks_outside_pytest": {
+      "sequence_intervals": 20000,
+      "records": 321,
+      "rtt_pairs": 40,
+      "max_error_ns": 0
+    }
+  },
+  "independent_review": {
+    "reviewer": "ChatGPT independent review, confirmed by project owner",
+    "accepted": [
+      "S2.1-S2.7",
+      "S2",
+      "R03",
+      "T04"
+    ],
+    "environment": {
+      "system": "Linux",
+      "gcc": "14.2.0",
+      "python": "3.13.5",
+      "pytest": "9.0.2"
+    },
+    "strict_c_build": "Both targets built without warnings",
+    "analyzer": {
+      "initial_combined_run": "Interrupted by review container timeout",
+      "completed_groups": [
+        {
+          "group": "non-scale",
+          "passed": 517,
+          "seconds": 17.72
+        },
+        {
+          "group": "scale except high-cardinality flow",
+          "passed": 4,
+          "seconds": 29.59
+        },
+        {
+          "group": "high-cardinality flow scale",
+          "passed": 1,
+          "seconds": 7.64
+        }
+      ],
+      "passed": 522,
+      "integration_subset": {
+        "passed": 26,
+        "seconds": 1.75
+      }
+    },
+    "make_test": {
+      "passed": 350,
+      "groups": [
+        {
+          "name": "Header",
+          "passed": 48,
+          "seconds": 1.47
+        },
+        {
+          "name": "Record",
+          "passed": 41,
+          "seconds": 1.39
+        },
+        {
+          "name": "CLI",
+          "passed": 261,
+          "seconds": 3.74
+        }
+      ]
+    },
+    "distinct_automated_cases": 872,
+    "replay": {
+      "exit": 0,
+      "matches_observations": true,
+      "scenarios_passed": 18,
+      "events": {
+        "labelled": 5,
+        "hits": 5,
+        "false_positives": 0,
+        "misses": 0
+      },
+      "rtt_ns": [
+        13,
+        29,
+        53
+      ],
+      "max_absolute_error_ns": 0,
+      "unowned": 4,
+      "excluded_decisions": 70,
+      "distinct_primary_ids": 62
+    },
+    "pipeline": {
+      "exit": 0,
+      "records": 100000,
+      "bytes": 7050023,
+      "scope": "Capture to AnalysisResult excluding import",
+      "elapsed_ns": 2907427120,
+      "rss_before_kib": 166412,
+      "rss_peak_kib": 225244,
+      "rss_increase_kib": 58832,
+      "rss_method": "Linux process high-water marks, not exact allocations",
+      "samples_verified_at_2_ns": 49999,
+      "record_identity_verified": true
+    },
+    "limitations": "Synthetic inputs only. No full Sanitizer, tshark differential, live traffic, Git tree or remote verification in independent review."
+  },
+  "limits": [
+    "Synthetic observation labels only. No live traffic, full Sanitizer or tshark rerun.",
+    "Missing or ambiguous records can stop inference. No SACK, window, bytes of payload or TCP timestamp options.",
+    "Retransmission and duplicate ACK candidates cannot measure real loss. Capture intervals are not propagation delay.",
+    "No complex control RTT, piggybacked ACK or ambiguous cumulative timing. No active probing."
+  ],
+  "observations": {
+    "scenario_status": {
+      "PASS": 18
+    },
+    "signals": {
+      "out_of_order_candidate": {
+        "labelled": 1,
+        "observed": 1,
+        "hits": 1,
+        "false_positives": 0,
+        "misses": 0
+      },
+      "ambiguous_overlap": {
+        "labelled": 1,
+        "observed": 1,
+        "hits": 1,
+        "false_positives": 0,
+        "misses": 0
+      },
+      "suspected_retransmission": {
+        "labelled": 1,
+        "observed": 1,
+        "hits": 1,
+        "false_positives": 0,
+        "misses": 0
+      },
+      "duplicate_observation_candidate": {
+        "labelled": 1,
+        "observed": 1,
+        "hits": 1,
+        "false_positives": 0,
+        "misses": 0
+      },
+      "duplicate_ack_candidate": {
+        "labelled": 1,
+        "observed": 1,
+        "hits": 1,
+        "false_positives": 0,
+        "misses": 0
+      },
+      "all": {
+        "labelled": 5,
+        "observed": 5,
+        "hits": 5,
+        "false_positives": 0,
+        "misses": 0
+      }
+    },
+    "rtt": {
+      "labelled": 3,
+      "observed": 3,
+      "exact": 3,
+      "matched_pairs": 3,
+      "max_absolute_error_ns": 0
+    },
+    "unowned_connection_events": {
+      "possible_previous_instance": 2,
+      "handshake_mismatch": 1,
+      "not_tcp_candidate": 1
+    },
+    "rtt_decisions_excluded": 70,
+    "rtt_distinct_primary_packet_ids": 62,
+    "rtt_exclusion_reasons": {
+      "no_reverse_range": 19,
+      "non_advancing_ack": 9,
+      "not_pure_ack": 7,
+      "control_send": 7,
+      "reset": 3,
+      "possible_previous_instance": 2,
+      "handshake_mismatch": 1,
+      "no_matching_advance": 10,
+      "overlap_before_ack": 2,
+      "duplicate_ack_candidate": 1,
+      "cumulative_or_missing": 1,
+      "not_tcp_candidate": 1,
+      "unresolved_tcp_or_outer_header": 2,
+      "observation_gap": 2,
+      "negative_delta": 1,
+      "zero_delta": 1,
+      "segment_limit": 1
+    },
+    "scenarios": [
+      {
+        "id": "MIX",
+        "input": "TCP both ways, UDP same endpoints, ICMP echo pair, truncated UDP, second TCP port",
+        "limit": "Frame bytes, no payload or capacity estimate",
+        "expected": {
+          "totals": [
+            7,
+            5,
+            2,
+            0
+          ],
+          "flows": [
+            [
+              6,
+              [
+                1,
+                2
+              ],
+              108,
+              108
+            ],
+            [
+              17,
+              [
+                3,
+                6
+              ],
+              87,
+              89
+            ],
+            [
+              6,
+              [
+                7
+              ],
+              54,
+              54
+            ]
+          ],
+          "directions": [
+            [
+              "a_to_b",
+              "b_to_a"
+            ],
+            [
+              "a_to_b",
+              "b_to_a"
+            ],
+            [
+              "a_to_b"
+            ]
+          ],
+          "icmp": [
+            [
+              4,
+              8,
+              0
+            ],
+            [
+              5,
+              0,
+              0
+            ]
+          ],
+          "instances": [
+            [
+              1,
+              1,
+              [
+                1,
+                2
+              ]
+            ],
+            [
+              3,
+              1,
+              [
+                7
+              ]
+            ]
+          ],
+          "handshakes": [
+            [
+              "midstream",
+              null,
+              null,
+              null
+            ],
+            [
+              "midstream",
+              null,
+              null,
+              null
+            ]
+          ],
+          "signals": [],
+          "rtt_ns": []
+        },
+        "actual": {
+          "totals": [
+            7,
+            5,
+            2,
+            0
+          ],
+          "flows": [
+            [
+              6,
+              [
+                1,
+                2
+              ],
+              108,
+              108
+            ],
+            [
+              17,
+              [
+                3,
+                6
+              ],
+              87,
+              89
+            ],
+            [
+              6,
+              [
+                7
+              ],
+              54,
+              54
+            ]
+          ],
+          "directions": [
+            [
+              "a_to_b",
+              "b_to_a"
+            ],
+            [
+              "a_to_b",
+              "b_to_a"
+            ],
+            [
+              "a_to_b"
+            ]
+          ],
+          "icmp": [
+            [
+              4,
+              8,
+              0
+            ],
+            [
+              5,
+              0,
+              0
+            ]
+          ],
+          "instances": [
+            [
+              1,
+              1,
+              [
+                1,
+                2
+              ]
+            ],
+            [
+              3,
+              1,
+              [
+                7
+              ]
+            ]
+          ],
+          "handshakes": [
+            [
+              "midstream",
+              null,
+              null,
+              null
+            ],
+            [
+              "midstream",
+              null,
+              null,
+              null
+            ]
+          ],
+          "signals": [],
+          "rtt_ns": []
+        },
+        "statistics": {
+          "totals": [
+            7,
+            5,
+            2,
+            0
+          ],
+          "unowned": [],
+          "tcp_counts": {
+            "no_reverse_range": 3
+          },
+          "rtt_exclusions": {
+            "no_reverse_range": 3
+          },
+          "distinct_excluded_ids": 3
+        },
+        "differences": [],
+        "status": "PASS"
+      },
+      {
+        "id": "REUSE",
+        "input": "Three-way handshake, FIN/FIN+ACK/ACK, new SYN and handshake, reverse RST",
+        "limit": "Observed RST does not establish acceptance or cause",
+        "expected": {
+          "instances": [
+            [
+              1,
+              1,
+              [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6
+              ]
+            ],
+            [
+              1,
+              2,
+              [
+                7,
+                8,
+                9,
+                10
+              ]
+            ]
+          ],
+          "handshakes": [
+            [
+              "complete",
+              1,
+              2,
+              3
+            ],
+            [
+              "complete",
+              7,
+              8,
+              9
+            ]
+          ],
+          "closes": [
+            [
+              "complete",
+              [
+                [
+                  4,
+                  5
+                ],
+                [
+                  5,
+                  6
+                ]
+              ]
+            ],
+            [
+              "none",
+              []
+            ]
+          ],
+          "resets": [
+            [
+              10,
+              "b_to_a"
+            ]
+          ],
+          "spans": [
+            [
+              1,
+              100,
+              101
+            ],
+            [
+              2,
+              500,
+              501
+            ],
+            [
+              4,
+              101,
+              102
+            ],
+            [
+              5,
+              501,
+              502
+            ],
+            [
+              7,
+              200,
+              201
+            ],
+            [
+              8,
+              700,
+              701
+            ]
+          ],
+          "signals": [],
+          "rtt_ns": []
+        },
+        "actual": {
+          "instances": [
+            [
+              1,
+              1,
+              [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6
+              ]
+            ],
+            [
+              1,
+              2,
+              [
+                7,
+                8,
+                9,
+                10
+              ]
+            ]
+          ],
+          "handshakes": [
+            [
+              "complete",
+              1,
+              2,
+              3
+            ],
+            [
+              "complete",
+              7,
+              8,
+              9
+            ]
+          ],
+          "closes": [
+            [
+              "complete",
+              [
+                [
+                  4,
+                  5
+                ],
+                [
+                  5,
+                  6
+                ]
+              ]
+            ],
+            [
+              "none",
+              []
+            ]
+          ],
+          "resets": [
+            [
+              10,
+              "b_to_a"
+            ]
+          ],
+          "spans": [
+            [
+              1,
+              100,
+              101
+            ],
+            [
+              2,
+              500,
+              501
+            ],
+            [
+              4,
+              101,
+              102
+            ],
+            [
+              5,
+              501,
+              502
+            ],
+            [
+              7,
+              200,
+              201
+            ],
+            [
+              8,
+              700,
+              701
+            ]
+          ],
+          "signals": [],
+          "rtt_ns": []
+        },
+        "statistics": {
+          "totals": [
+            10,
+            10,
+            0,
+            0
+          ],
+          "unowned": [],
+          "tcp_counts": {
+            "advance": 6,
+            "ack_advance": 6,
+            "non_advancing_ack": 1
+          },
+          "rtt_exclusions": {
+            "non_advancing_ack": 1,
+            "not_pure_ack": 3,
+            "control_send": 3,
+            "reset": 1
+          },
+          "distinct_excluded_ids": 8
+        },
+        "differences": [],
+        "status": "PASS"
+      },
+      {
+        "id": "F07",
+        "input": "Reply and reset before SYN, historical SYN+ACK and ACK repeated",
+        "limit": "The old reply cannot prove completion of the new handshake",
+        "expected": {
+          "instances": [
+            [
+              1,
+              1,
+              [
+                1,
+                2
+              ]
+            ],
+            [
+              1,
+              2,
+              [
+                3
+              ]
+            ]
+          ],
+          "resets": [
+            [
+              2,
+              "b_to_a"
+            ]
+          ],
+          "handshakes": [
+            [
+              "partial",
+              null,
+              1,
+              null
+            ],
+            [
+              "ambiguous",
+              3,
+              null,
+              null
+            ]
+          ],
+          "unowned": [
+            [
+              4,
+              "possible_previous_instance"
+            ],
+            [
+              5,
+              "handshake_mismatch"
+            ]
+          ],
+          "signals": [],
+          "rtt_ns": []
+        },
+        "actual": {
+          "instances": [
+            [
+              1,
+              1,
+              [
+                1,
+                2
+              ]
+            ],
+            [
+              1,
+              2,
+              [
+                3
+              ]
+            ]
+          ],
+          "resets": [
+            [
+              2,
+              "b_to_a"
+            ]
+          ],
+          "handshakes": [
+            [
+              "partial",
+              null,
+              1,
+              null
+            ],
+            [
+              "ambiguous",
+              3,
+              null,
+              null
+            ]
+          ],
+          "unowned": [
+            [
+              4,
+              "possible_previous_instance"
+            ],
+            [
+              5,
+              "handshake_mismatch"
+            ]
+          ],
+          "signals": [],
+          "rtt_ns": []
+        },
+        "statistics": {
+          "totals": [
+            5,
+            5,
+            0,
+            0
+          ],
+          "unowned": [
+            [
+              4,
+              "possible_previous_instance"
+            ],
+            [
+              5,
+              "handshake_mismatch"
+            ]
+          ],
+          "tcp_counts": {
+            "advance": 2,
+            "no_reverse_range": 1
+          },
+          "rtt_exclusions": {
+            "possible_previous_instance": 1,
+            "handshake_mismatch": 1,
+            "reset": 1,
+            "no_reverse_range": 1,
+            "no_matching_advance": 2
+          },
+          "distinct_excluded_ids": 5
+        },
+        "differences": [],
+        "status": "PASS"
+      },
+      {
+        "id": "F08",
+        "input": "Reply and reset before SYN, historical RST+ACK repeated",
+        "limit": "Uncertain reset is not a new boundary",
+        "expected": {
+          "instances": [
+            [
+              1,
+              1,
+              [
+                1,
+                2
+              ]
+            ],
+            [
+              1,
+              2,
+              [
+                3
+              ]
+            ]
+          ],
+          "resets": [
+            [
+              2,
+              "b_to_a"
+            ]
+          ],
+          "handshakes": [
+            [
+              "partial",
+              null,
+              1,
+              null
+            ],
+            [
+              "partial",
+              3,
+              null,
+              null
+            ]
+          ],
+          "unowned": [
+            [
+              4,
+              "possible_previous_instance"
+            ]
+          ],
+          "signals": [],
+          "rtt_ns": []
+        },
+        "actual": {
+          "instances": [
+            [
+              1,
+              1,
+              [
+                1,
+                2
+              ]
+            ],
+            [
+              1,
+              2,
+              [
+                3
+              ]
+            ]
+          ],
+          "resets": [
+            [
+              2,
+              "b_to_a"
+            ]
+          ],
+          "handshakes": [
+            [
+              "partial",
+              null,
+              1,
+              null
+            ],
+            [
+              "partial",
+              3,
+              null,
+              null
+            ]
+          ],
+          "unowned": [
+            [
+              4,
+              "possible_previous_instance"
+            ]
+          ],
+          "signals": [],
+          "rtt_ns": []
+        },
+        "statistics": {
+          "totals": [
+            4,
+            4,
+            0,
+            0
+          ],
+          "unowned": [
+            [
+              4,
+              "possible_previous_instance"
+            ]
+          ],
+          "tcp_counts": {
+            "advance": 2,
+            "no_reverse_range": 1
+          },
+          "rtt_exclusions": {
+            "possible_previous_instance": 1,
+            "reset": 1,
+            "no_reverse_range": 1,
+            "no_matching_advance": 2
+          },
+          "distinct_excluded_ids": 4
+        },
+        "differences": [],
+        "status": "PASS"
+      },
+      {
+        "id": "WRAP",
+        "input": "SYN near uint32 limit, two data sends and ACKs including zero at 1.7e18 ns",
+        "limit": "Only unique non-control sends have timing labels",
+        "expected": {
+          "spans": [
+            [
+              1,
+              4294967293,
+              4294967294
+            ],
+            [
+              2,
+              500,
+              501
+            ],
+            [
+              4,
+              4294967294,
+              4294967296
+            ],
+            [
+              6,
+              4294967296,
+              4294967301
+            ]
+          ],
+          "signals": [],
+          "rtt_ns": [
+            [
+              4,
+              5,
+              13
+            ],
+            [
+              6,
+              7,
+              29
+            ]
+          ]
+        },
+        "actual": {
+          "spans": [
+            [
+              1,
+              4294967293,
+              4294967294
+            ],
+            [
+              2,
+              500,
+              501
+            ],
+            [
+              4,
+              4294967294,
+              4294967296
+            ],
+            [
+              6,
+              4294967296,
+              4294967301
+            ]
+          ],
+          "signals": [],
+          "rtt_ns": [
+            [
+              4,
+              5,
+              13
+            ],
+            [
+              6,
+              7,
+              29
+            ]
+          ]
+        },
+        "statistics": {
+          "totals": [
+            7,
+            7,
+            0,
+            0
+          ],
+          "unowned": [],
+          "tcp_counts": {
+            "advance": 4,
+            "ack_advance": 4,
+            "non_advancing_ack": 2
+          },
+          "rtt_exclusions": {
+            "non_advancing_ack": 2,
+            "not_pure_ack": 1,
+            "control_send": 1
+          },
+          "distinct_excluded_ids": 4
+        },
+        "differences": [],
+        "status": "PASS"
+      },
+      {
+        "id": "ORDER",
+        "input": "Send [10,20), [30,40), fill [20,30), then [38,43)",
+        "limit": "A filled gap is only an out-of-order candidate",
+        "expected": {
+          "overlap_bytes": [
+            [
+              4,
+              2
+            ]
+          ],
+          "instances": [
+            [
+              1,
+              1,
+              [
+                1,
+                2,
+                3,
+                4
+              ]
+            ]
+          ],
+          "signals": [
+            [
+              "out_of_order_candidate",
+              3,
+              1,
+              2
+            ],
+            [
+              "ambiguous_overlap",
+              4,
+              2
+            ]
+          ],
+          "rtt_ns": []
+        },
+        "actual": {
+          "overlap_bytes": [
+            [
+              4,
+              2
+            ]
+          ],
+          "instances": [
+            [
+              1,
+              1,
+              [
+                1,
+                2,
+                3,
+                4
+              ]
+            ]
+          ],
+          "signals": [
+            [
+              "out_of_order_candidate",
+              3,
+              1,
+              2
+            ],
+            [
+              "ambiguous_overlap",
+              4,
+              2
+            ]
+          ],
+          "rtt_ns": []
+        },
+        "statistics": {
+          "totals": [
+            4,
+            4,
+            0,
+            0
+          ],
+          "unowned": [],
+          "tcp_counts": {
+            "advance": 1,
+            "forward_gap": 1,
+            "out_of_order_candidate": 1,
+            "partial_overlap": 1,
+            "ambiguous_overlap": 1,
+            "no_reverse_range": 4
+          },
+          "rtt_exclusions": {
+            "no_reverse_range": 4,
+            "no_matching_advance": 4
+          },
+          "distinct_excluded_ids": 4
+        },
+        "differences": [],
+        "status": "PASS"
+      },
+      {
+        "id": "RETX",
+        "input": "Repeat data with PSH flag change before confirmation",
+        "limit": "Retransmission candidate only, Karn exclusion",
+        "expected": {
+          "overlap_bytes": [
+            [
+              5,
+              5
+            ]
+          ],
+          "timing_rejections": [
+            [
+              6,
+              "overlap_before_ack"
+            ]
+          ],
+          "signals": [
+            [
+              "suspected_retransmission",
+              5,
+              4
+            ]
+          ],
+          "rtt_ns": []
+        },
+        "actual": {
+          "overlap_bytes": [
+            [
+              5,
+              5
+            ]
+          ],
+          "timing_rejections": [
+            [
+              6,
+              "overlap_before_ack"
+            ]
+          ],
+          "signals": [
+            [
+              "suspected_retransmission",
+              5,
+              4
+            ]
+          ],
+          "rtt_ns": []
+        },
+        "statistics": {
+          "totals": [
+            6,
+            6,
+            0,
+            0
+          ],
+          "unowned": [],
+          "tcp_counts": {
+            "advance": 3,
+            "full_overlap": 1,
+            "suspected_retransmission": 1,
+            "ack_advance": 3,
+            "non_advancing_ack": 2
+          },
+          "rtt_exclusions": {
+            "non_advancing_ack": 2,
+            "not_pure_ack": 1,
+            "overlap_before_ack": 1,
+            "control_send": 1
+          },
+          "distinct_excluded_ids": 5
+        },
+        "differences": [],
+        "status": "PASS"
+      },
+      {
+        "id": "REPEAT",
+        "input": "Same visible data metadata twice, then ACK",
+        "limit": "Payload equality and reason for duplication are unknown",
+        "expected": {
+          "timing_rejections": [
+            [
+              6,
+              "overlap_before_ack"
+            ]
+          ],
+          "signals": [
+            [
+              "duplicate_observation_candidate",
+              5,
+              4
+            ]
+          ],
+          "rtt_ns": []
+        },
+        "actual": {
+          "timing_rejections": [
+            [
+              6,
+              "overlap_before_ack"
+            ]
+          ],
+          "signals": [
+            [
+              "duplicate_observation_candidate",
+              5,
+              4
+            ]
+          ],
+          "rtt_ns": []
+        },
+        "statistics": {
+          "totals": [
+            6,
+            6,
+            0,
+            0
+          ],
+          "unowned": [],
+          "tcp_counts": {
+            "advance": 3,
+            "full_overlap": 1,
+            "duplicate_observation_candidate": 1,
+            "ack_advance": 3,
+            "non_advancing_ack": 2
+          },
+          "rtt_exclusions": {
+            "non_advancing_ack": 2,
+            "not_pure_ack": 1,
+            "overlap_before_ack": 1,
+            "control_send": 1
+          },
+          "distinct_excluded_ids": 5
+        },
+        "differences": [],
+        "status": "PASS"
+      },
+      {
+        "id": "DUPACK",
+        "input": "Reverse baseline, data, repeated pure ACK, advancing ACK",
+        "limit": "Window updates are indistinguishable",
+        "expected": {
+          "spans": [
+            [
+              2,
+              101,
+              106
+            ]
+          ],
+          "signals": [
+            [
+              "duplicate_ack_candidate",
+              3,
+              1,
+              2
+            ]
+          ],
+          "rtt_ns": [
+            [
+              2,
+              4,
+              53
+            ]
+          ]
+        },
+        "actual": {
+          "spans": [
+            [
+              2,
+              101,
+              106
+            ]
+          ],
+          "signals": [
+            [
+              "duplicate_ack_candidate",
+              3,
+              1,
+              2
+            ]
+          ],
+          "rtt_ns": [
+            [
+              2,
+              4,
+              53
+            ]
+          ]
+        },
+        "statistics": {
+          "totals": [
+            4,
+            4,
+            0,
+            0
+          ],
+          "unowned": [],
+          "tcp_counts": {
+            "advance": 1,
+            "no_reverse_range": 2,
+            "duplicate_ack_candidate": 1,
+            "ack_advance": 1
+          },
+          "rtt_exclusions": {
+            "no_reverse_range": 2,
+            "duplicate_ack_candidate": 1
+          },
+          "distinct_excluded_ids": 3
+        },
+        "differences": [],
+        "status": "PASS"
+      },
+      {
+        "id": "CUMULATIVE",
+        "input": "Two data segments covered by one ACK",
+        "limit": "No unique send time",
+        "expected": {
+          "timing_rejections": [
+            [
+              6,
+              "cumulative_or_missing"
+            ]
+          ],
+          "signals": [],
+          "rtt_ns": []
+        },
+        "actual": {
+          "timing_rejections": [
+            [
+              6,
+              "cumulative_or_missing"
+            ]
+          ],
+          "signals": [],
+          "rtt_ns": []
+        },
+        "statistics": {
+          "totals": [
+            6,
+            6,
+            0,
+            0
+          ],
+          "unowned": [],
+          "tcp_counts": {
+            "advance": 4,
+            "ack_advance": 3,
+            "non_advancing_ack": 2
+          },
+          "rtt_exclusions": {
+            "non_advancing_ack": 2,
+            "not_pure_ack": 1,
+            "cumulative_or_missing": 1,
+            "control_send": 1
+          },
+          "distinct_excluded_ids": 5
+        },
+        "differences": [],
+        "status": "PASS"
+      },
+      {
+        "id": "GAP",
+        "input": "Truncated TCP payload, fragment, malformed IP between send and ACK",
+        "limit": "Only the intact header of the truncated segment may contribute to flow totals",
+        "expected": {
+          "totals": [
+            6,
+            4,
+            0,
+            2
+          ],
+          "instances": [
+            [
+              1,
+              1,
+              [
+                1,
+                2,
+                6
+              ]
+            ]
+          ],
+          "unowned": [
+            [
+              3,
+              "not_tcp_candidate"
+            ]
+          ],
+          "spans": [
+            [
+              2,
+              101,
+              106
+            ]
+          ],
+          "stops": [
+            [
+              6,
+              "observation_gap",
+              3
+            ]
+          ],
+          "excluded_ids": [
+            4,
+            5
+          ],
+          "signals": [],
+          "rtt_ns": []
+        },
+        "actual": {
+          "totals": [
+            6,
+            4,
+            0,
+            2
+          ],
+          "instances": [
+            [
+              1,
+              1,
+              [
+                1,
+                2,
+                6
+              ]
+            ]
+          ],
+          "unowned": [
+            [
+              3,
+              "not_tcp_candidate"
+            ]
+          ],
+          "spans": [
+            [
+              2,
+              101,
+              106
+            ]
+          ],
+          "stops": [
+            [
+              6,
+              "observation_gap",
+              3
+            ]
+          ],
+          "excluded_ids": [
+            4,
+            5
+          ],
+          "signals": [],
+          "rtt_ns": []
+        },
+        "statistics": {
+          "totals": [
+            6,
+            4,
+            0,
+            2
+          ],
+          "unowned": [
+            [
+              3,
+              "not_tcp_candidate"
+            ]
+          ],
+          "tcp_counts": {
+            "advance": 1,
+            "no_reverse_range": 2
+          },
+          "rtt_exclusions": {
+            "not_tcp_candidate": 1,
+            "unresolved_tcp_or_outer_header": 2,
+            "observation_gap": 1,
+            "no_reverse_range": 2,
+            "no_matching_advance": 1
+          },
+          "distinct_excluded_ids": 6
+        },
+        "differences": [],
+        "status": "PASS"
+      },
+      {
+        "id": "CLOCK",
+        "input": "Reverse ACK timestamp precedes its send",
+        "limit": "Negative interval excluded",
+        "expected": {
+          "timing_rejections": [
+            [
+              3,
+              "negative_delta"
+            ]
+          ],
+          "signals": [],
+          "rtt_ns": []
+        },
+        "actual": {
+          "timing_rejections": [
+            [
+              3,
+              "negative_delta"
+            ]
+          ],
+          "signals": [],
+          "rtt_ns": []
+        },
+        "statistics": {
+          "totals": [
+            3,
+            3,
+            0,
+            0
+          ],
+          "unowned": [],
+          "tcp_counts": {
+            "advance": 1,
+            "no_reverse_range": 2,
+            "ack_advance": 1
+          },
+          "rtt_exclusions": {
+            "no_reverse_range": 2,
+            "negative_delta": 1
+          },
+          "distinct_excluded_ids": 3
+        },
+        "differences": [],
+        "status": "PASS"
+      },
+      {
+        "id": "ZERO",
+        "input": "Reverse ACK and data share a timestamp",
+        "limit": "Resolution unknown, no delay inferred",
+        "expected": {
+          "timing_rejections": [
+            [
+              3,
+              "zero_delta"
+            ]
+          ],
+          "signals": [],
+          "rtt_ns": []
+        },
+        "actual": {
+          "timing_rejections": [
+            [
+              3,
+              "zero_delta"
+            ]
+          ],
+          "signals": [],
+          "rtt_ns": []
+        },
+        "statistics": {
+          "totals": [
+            3,
+            3,
+            0,
+            0
+          ],
+          "unowned": [],
+          "tcp_counts": {
+            "advance": 1,
+            "no_reverse_range": 2,
+            "ack_advance": 1
+          },
+          "rtt_exclusions": {
+            "no_reverse_range": 2,
+            "zero_delta": 1
+          },
+          "distinct_excluded_ids": 3
+        },
+        "differences": [],
+        "status": "PASS"
+      },
+      {
+        "id": "BUDGET",
+        "input": "Two sends with per-direction segment limit one",
+        "limit": "Tracking stops without pretending full coverage",
+        "expected": {
+          "spans": [
+            [
+              1,
+              101,
+              106
+            ]
+          ],
+          "stops": [
+            [
+              2,
+              "segment_limit",
+              null
+            ],
+            [
+              3,
+              "observation_gap",
+              2
+            ]
+          ],
+          "signals": [],
+          "rtt_ns": []
+        },
+        "actual": {
+          "spans": [
+            [
+              1,
+              101,
+              106
+            ]
+          ],
+          "stops": [
+            [
+              2,
+              "segment_limit",
+              null
+            ],
+            [
+              3,
+              "observation_gap",
+              2
+            ]
+          ],
+          "signals": [],
+          "rtt_ns": []
+        },
+        "statistics": {
+          "totals": [
+            3,
+            3,
+            0,
+            0
+          ],
+          "unowned": [],
+          "tcp_counts": {
+            "advance": 1,
+            "segment_limit": 1,
+            "no_reverse_range": 1
+          },
+          "rtt_exclusions": {
+            "segment_limit": 1,
+            "observation_gap": 1,
+            "no_reverse_range": 1,
+            "no_matching_advance": 1
+          },
+          "distinct_excluded_ids": 3
+        },
+        "differences": [],
+        "status": "PASS"
+      },
+      {
+        "id": "EMPTY",
+        "input": "Valid 24-byte PCAP header",
+        "limit": "No traffic metrics",
+        "expected": {
+          "totals": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "flows": [],
+          "instances": [],
+          "icmp": [],
+          "signals": [],
+          "rtt_ns": []
+        },
+        "actual": {
+          "totals": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "flows": [],
+          "instances": [],
+          "icmp": [],
+          "signals": [],
+          "rtt_ns": []
+        },
+        "statistics": {
+          "totals": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "unowned": [],
+          "tcp_counts": {},
+          "rtt_exclusions": {},
+          "distinct_excluded_ids": 0
+        },
+        "differences": [],
+        "status": "PASS"
+      },
+      {
+        "id": "SCOPE",
+        "input": "Separate files with local ID 1 and different timestamps",
+        "limit": "Local identifiers only",
+        "expected": {
+          "timestamps": [
+            17,
+            23
+          ],
+          "distinct_records": true,
+          "instances": [
+            [
+              1,
+              1,
+              [
+                1
+              ]
+            ]
+          ],
+          "signals": [],
+          "rtt_ns": []
+        },
+        "actual": {
+          "timestamps": [
+            17,
+            23
+          ],
+          "distinct_records": true,
+          "instances": [
+            [
+              1,
+              1,
+              [
+                1
+              ]
+            ]
+          ],
+          "signals": [],
+          "rtt_ns": []
+        },
+        "statistics": {
+          "totals": [
+            1,
+            1,
+            0,
+            0
+          ],
+          "unowned": [],
+          "tcp_counts": {
+            "no_reverse_range": 1
+          },
+          "rtt_exclusions": {
+            "no_reverse_range": 1
+          },
+          "distinct_excluded_ids": 1
+        },
+        "differences": [],
+        "status": "PASS"
+      },
+      {
+        "id": "INVALID",
+        "input": "One record then one byte of the next header",
+        "limit": "Discard partial batch",
+        "expected": {
+          "error": [
+            "format",
+            2
+          ],
+          "signals": [],
+          "rtt_ns": []
+        },
+        "actual": {
+          "error": [
+            "format",
+            2
+          ],
+          "signals": [],
+          "rtt_ns": []
+        },
+        "statistics": {},
+        "differences": [],
+        "status": "PASS"
+      },
+      {
+        "id": "LIMIT",
+        "input": "Two records with import budget one",
+        "limit": "Discard partial batch",
+        "expected": {
+          "error": [
+            "record_limit",
+            null
+          ],
+          "signals": [],
+          "rtt_ns": []
+        },
+        "actual": {
+          "error": [
+            "record_limit",
+            null
+          ],
+          "signals": [],
+          "rtt_ns": []
+        },
+        "statistics": {},
+        "differences": [],
+        "status": "PASS"
+      }
+    ]
+  }
+}
