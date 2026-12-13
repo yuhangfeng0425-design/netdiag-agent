@@ -105,3 +105,45 @@ test-probe-server: build/probe_server build/test_probe_faults
 
 test-probe-server-sanitize: build/probe_server_sanitize build/test_probe_faults_sanitize
 	ASAN_OPTIONS=detect_leaks=1 PROBE_SERVER=$< PROBE_FAULTS=build/test_probe_faults_sanitize $(SERVER_TEST)
+
+CLIENT_SRC = src/probe_client.c src/probe_run.c src/probe_common.c src/probe_wire.c src/probe_stats.c
+CLIENT_HEADERS = src/probe_run.h src/probe_common.h src/probe_wire.h src/probe_stats.h
+CLIENT_TEST = $(PYTHON) -m pytest -q tests/test_probe_client.py
+CLIENT_WRAP = $(SERVER_WRAP) -Wl,--wrap=connect,--wrap=getrandom,--wrap=send
+
+build/probe_client build/probe_client_sanitize: $(CLIENT_SRC) $(CLIENT_HEADERS) Makefile
+	mkdir -p build
+	$(CC) $(WARN) $(DEBUG) $(EXTRA_FLAGS) -Isrc $(CLIENT_SRC) -o $@
+
+build/test_client_faults build/test_client_faults_sanitize: $(CLIENT_SRC) $(CLIENT_HEADERS) tests/probe_client_faults.c Makefile
+	mkdir -p build
+	$(CC) $(WARN) $(DEBUG) $(EXTRA_FLAGS) -Isrc $(CLIENT_SRC) tests/probe_client_faults.c $(CLIENT_WRAP) -o $@
+
+build/test_client_send build/test_client_send_sanitize: $(CLIENT_SRC) $(CLIENT_HEADERS) tests/probe_send_once.c Makefile
+	mkdir -p build
+	$(CC) $(WARN) $(DEBUG) $(EXTRA_FLAGS) -Isrc $(CLIENT_SRC) tests/probe_send_once.c -Wl,--wrap=send -o $@
+
+build/probe_client_sanitize build/test_client_faults_sanitize build/test_client_send_sanitize: EXTRA_FLAGS = $(PROBE_SAN)
+
+.PHONY: test-probe-client test-probe-client-sanitize
+test-probe-client: build/probe_client build/test_client_faults build/probe_server build/test_client_send
+	PROBE_CLIENT=$< CLIENT_FAULTS=build/test_client_faults PROBE_SERVER=build/probe_server CLIENT_SEND=build/test_client_send $(CLIENT_TEST)
+
+test-probe-client-sanitize: build/probe_client_sanitize build/test_client_faults_sanitize build/probe_server_sanitize build/test_client_send_sanitize
+	ASAN_OPTIONS=detect_leaks=1 PROBE_CLIENT=$< CLIENT_FAULTS=build/test_client_faults_sanitize PROBE_SERVER=build/probe_server_sanitize CLIENT_SEND=build/test_client_send_sanitize $(CLIENT_TEST)
+
+STATS_SRC = tests/test_probe_stats.c src/probe_stats.c
+STATS_TEST = $(PYTHON) -m pytest -q tests/test_probe_stats.py
+
+build/test_probe_stats build/test_probe_stats_sanitize: $(STATS_SRC) $(CLIENT_HEADERS) Makefile
+	mkdir -p build
+	$(CC) $(WARN) $(DEBUG) $(EXTRA_FLAGS) -Isrc $(STATS_SRC) -o $@
+
+build/test_probe_stats_sanitize: EXTRA_FLAGS = $(PROBE_SAN)
+
+.PHONY: test-probe-stats test-probe-stats-sanitize
+test-probe-stats: build/test_probe_stats build/test_client_faults
+	STATS_DRIVER=$< CLIENT_FAULTS=build/test_client_faults $(STATS_TEST)
+
+test-probe-stats-sanitize: build/test_probe_stats_sanitize build/test_client_faults_sanitize
+	ASAN_OPTIONS=detect_leaks=1 STATS_DRIVER=$< CLIENT_FAULTS=build/test_client_faults_sanitize $(STATS_TEST)

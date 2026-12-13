@@ -11,9 +11,9 @@ bool probe_local_endpoint(const struct sockaddr_in *addr, socklen_t length)
            addr->sin_addr.s_addr == htonl(INADDR_LOOPBACK) && ntohs(addr->sin_port) >= 1024;
 }
 
-static bool parse_port(const char *s, uint16_t *port)
+bool probe_decimal(const char *s, uint16_t *out)
 {
-    if (!*s || (*s == '0' && s[1])) {
+    if (!s || !out || !*s || (*s == '0' && s[1])) {
         return false;
     }
     unsigned value = 0;
@@ -27,10 +27,21 @@ static bool parse_port(const char *s, uint16_t *port)
         }
         value = value * 10U + digit;
     }
-    if (value != 0 && value < 1024) {
+    *out = (uint16_t)value;
+    return true;
+}
+
+bool probe_endpoint(const char *ip, const char *number, bool allow_zero, struct sockaddr_in *addr)
+{
+    uint16_t port;
+    if (!addr || !ip || strcmp(ip, "127.0.0.1") != 0 || !probe_decimal(number, &port) ||
+        (port < 1024 && !(allow_zero && port == 0))) {
         return false;
     }
-    *port = (uint16_t)value;
+    *addr = (struct sockaddr_in){
+        .sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK),
+        .sin_port = htons(port)
+    };
     return true;
 }
 
@@ -49,15 +60,7 @@ bool probe_bind_args(int argc, char *argv[], struct sockaddr_in *addr)
             return false;
         }
     }
-    uint16_t port;
-    if (!ip || strcmp(ip, "127.0.0.1") != 0 || !number || !parse_port(number, &port)) {
-        return false;
-    }
-    *addr = (struct sockaddr_in){
-        .sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK),
-        .sin_port = htons(port)
-    };
-    return true;
+    return probe_endpoint(ip, number, true, addr);
 }
 
 bool probe_clock_update(probe_clock_t *clock)

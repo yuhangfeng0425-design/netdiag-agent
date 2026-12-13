@@ -1,6 +1,6 @@
 # NetDiag Agent — 系统架构与技术设计
 
-S1 已通过验收。第 4 节是已实现的 C 解析接口，S2.1 数据导入已通过独立审核和负责人验收，范围限于第 4.3 节及测试计划所列验证。S2.2 证据与资格已通过独立审核和负责人验收。S2.3–S2.6 已验收，含 F07、F08 修复。S2.7 统一入口与证据绑定通过独立审核和负责人验收。S2.1–S2.7、S2、R03、T04 均为 PASS。S3.1、S3.2 已通过独立审核和负责人验收。S3 为 IN_PROGRESS，R08、T05 尚未整体验收。S3.3–S3.5、S4–S8 未启动。其余模块按设计基线描述。接口调整需同步测试和文档，不改变冻结功能范围。
+S1 已通过验收。第 4 节是已实现的 C 解析接口，S2.1 数据导入已通过独立审核和负责人验收，范围限于第 4.3 节及测试计划所列验证。S2.2 证据与资格已通过独立审核和负责人验收。S2.3–S2.6 已验收，含 F07、F08 修复。S2.7 统一入口与证据绑定通过独立审核和负责人验收。S2.1–S2.7、S2、R03、T04 均为 PASS。S3.1–S3.4 已通过独立审核和负责人验收。S3 为 IN_PROGRESS，R08、T05 尚未整体验收。S3.5、S4–S8 未启动。其余模块按设计基线描述。接口调整需同步测试和文档，不改变冻结功能范围。
 
 ## 1. 技术选型
 WSL2 Ubuntu（先验证 network namespace/netem；不支持则使用独立 Linux VM），C11/GCC/Make、GDB、ASan/UBSan；Python 3.11+、venv、pytest、Streamlit；Wireshark/tshark 作参考验证、tcpdump 生成授权实验 PCAP、iproute2/netem/iperf3 作实验工具。核心报文解析不依赖 libpcap、Scapy 或 tshark。LLM 使用支持原生工具调用的 OpenAI 或 DeepSeek API，由配置选择，首版只需一种真实提供方；不引入 LangChain 等框架。模型版本与依赖在实际实现时记录。
@@ -173,9 +173,35 @@ recvmsg 逐包重建地址和消息状态，拒绝 MSG_TRUNC、来源结构长�
 
 SIGINT、SIGTERM 或正常到期退出 0，参数错误退出 2。SIGHUP、初始化、READY、时钟、预算、不可恢复收发、发送短写和关闭错误退出 3。信号处理只置标志，忽略 SIGPIPE 以便处理写失败。诊断为固定短行，不回显输入。socket 只关闭一次。其他未处理的致命信号可导致进程异常终止，监督者须检查退出状态。
 
-### 6.2 后续主动测量与链路评估（设计基线，未实现）
+### 6.2 本机主动探测客户端（S3.3，PASS）
 
-`build/probe_server --bind IP --port PORT` 和 `build/probe_client --host IP --port PORT --count N --timeout-ms T`（实际参数可经设计审查调整）。UDP echo 使用序号与 nonce 匹配回复，以 CLOCK_MONOTONIC 计算 RTT；单次超时不重试，晚到/重复回复不算成功；服务器只监听实验端点。结果 NDJSON：link_id、seq、sent、received、rtt_ms、timeout、status；发送失败与网络超时分开。丢包率=未收到有效回复的成功发送探针数/成功发送数，表示探测往返丢失；抖动定义为相邻有效 RTT 差的绝对值均值（不是单向标准抖动）。报告样本数、p50/p95 RTT、丢包率；零样本不评分。
+`build/probe_client --host 127.0.0.1 --port PORT --count N --timeout-ms T`。仅由操作者显式启动，必须事先确认本次授权的唯一实验端点，不能由 Agent 指定目标。地址必须为精确字面量，不解析 DNS。参数各一次，十进制数无前导零。PORT 为 1024–65535，N 为 1–100，T 为 1–1000 ms。先限各值，再验证 (N−1) × max(T,100) + T ≤ 25000 ms。程序只能验证地址范围及格式，无法验证端口所有权。
+
+一个非阻塞 CLOEXEC IPv4 UDP socket 显式绑定 127.0.0.1:0，核验实际地址、非特权端口并排除自身端点，再 connect 到指定对端。每次仅一枚在途探针。seq 按尝试从 1 递增。每次独立用 getrandom(GRND_NONBLOCK) 填满 12 B，短读与 EINTR 共用 16 次上限。零进展、不可用或耗尽均不回退到弱随机源。nonce 只作关联。每次 send 只调用一次，返回后至少间隔 100 ms 才能再次发送，失败也节流，等待回复时间可抵扣。每次探针节流和接收共用至多 256 轮 poll。限制按进程生效。
+
+采用第 6.1 节的单调时钟检查。全局截止 30 s，含初始化、测量和输出。发送前取 t0，剩余全局时间必须容纳完整单次窗口。单次截止 D = t0 + T × 10⁶ ns，poll 剩余时间向上取整，提前唤醒、EINTR、EAGAIN 和错误报文不续期。recvmsg 返回后立即取 t1。仅当 t0 ≤ t1 < D 且未达全局截止、来源结构完整且地址族/IP/端口匹配、无 MSG_TRUNC、长度恰为 24、NDGP 格式及方向合法、seq 与全部 nonce 相同时接受首个回复。迟到、重复或不匹配回复不能改写已完成行。有效 RTT = t1 − t0，允许零值。排队、服务端处理与调度均影响观测。该值独立于第 5.4 节基于捕获文件的被动 TCP RTT。
+
+| status | sent | received | timeout | rtt_ms |
+|---|---|---|---|---|
+| ok | true | true | false | 非负且小于 T |
+| timeout | true | false | true | null |
+| send_error | false | false | false | null |
+
+完整发出 24 B 才计 sent。未获得及时有效回复记 timeout。发送 EAGAIN、ENOBUFS、EINTR 记 send_error，无补发。短发送、异步网络错误、异常 poll 事件、不可恢复接收错误、时钟异常、超限、信号终止、输出或关闭失败均弃批。退出 2 表示参数拒绝，3 表示运行错误，0 允许有超时或发送失败。未捕获的终止信号也可能产生异常退出。只关闭一次所持 socket。
+
+### 6.3 主动探测 NDJSON v1（S3.4，PASS）
+
+`probe_summarize(rows, length, expected, timeout_ms, out)` 要求独立输出对象，先验证数量、预算、连续序号、状态和 RTT 范围。非 ok 的内部 RTT 存储为零，是否有样本只由状态决定。失败不修改输出。stdout 在测量及统计结束后集中写出。UTF-8，每行一个固定键集对象并以 LF 结束。每行共有 schema_version=1、type、link_id="loopback"，不含原始地址、nonce 或报文。此契约与第 4 节 PCAP NDJSON 分离。
+
+- 前 N 行 type="probe"，另含 seq、sent、received、rtt_ms、timeout、status，按上表从状态派生。
+- 唯一末行 type="summary"，另含 attempts、timeout_ms、sent_count、send_errors、sample_count、timeouts、loss_rate、rtt_p50_ms、rtt_p95_ms、jitter_pairs、jitter_ms。attempts = N = sent_count + send_errors，sent_count = sample_count + timeouts。
+- 丢失比例 loss_rate = timeouts / sent_count，范围 0…1，成功发送为零时为 null。仅描述在时限内未收到有效回复的往返探测比例，不推断单向真实丢包或 TCP 重传。
+- 设 K 为有效样本数。百分位按排序副本最近秩计算，零基下标为 (p × K + 99) / 100 − 1，整数除法，p 为 50 或 95。K 为零时两项均为 null。抖动按原序相邻有效 RTT 绝对差求均值，跳过缺失，不补零。jitter_pairs = max(K−1,0)，无配对时为 null 的字段是 jitter_ms。仅描述 RTT 波动，不计算单向抖动或链路评分。
+- 时间内部为整数 ns，抖动先舍入至 ns，丢失比例舍入至百万分之一，正数恰半向上。RTT、百分位和抖动输出毫秒，和丢失比例一样保留六位小数。用整数与字面量小数点格式化，不变更 locale。
+
+每行含 LF 最多 512 B，stdout 最多 64 KiB，stderr 仅一条固定短诊断，低于 4 KiB。输出最多 512 轮，每轮等待可写最多 500 ms，单次写入不超过 512 B。处理短写和中断，忽略 SIGPIPE 并检查写入、关闭和全局截止。保留继承描述符共享状态，不修改 O_NONBLOCK。poll 与 write 之间仍有竞争，慢文件系统等可能阻塞。需独占输出、及时排空和外部墙钟监督，不提供硬实时保证。调用方须同时核验退出 0、完整 EOF、全部行、唯一末行及重算一致性，非零退出即使已有完整输出也丢弃。当前校验器只用于测试。
+
+### 6.4 后续链路评估（设计基线，未实现）
 
 链路评估：可配置业务策略，示例实时业务阈值 RTT p95≤100ms、丢包≤1%、RTT 波动≤20ms（仅实验默认值）；满足阈值者按 RTT、丢包、波动排序，缺失数据返回未知，无合格链路不强行推荐。比较同配置、时间窗和采样条件的探针；输出依据与备用建议。
 
