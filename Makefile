@@ -64,3 +64,44 @@ test-sanitize: test-header-sanitize test-record-sanitize test-cli-sanitize
 .PHONY: compare-tshark
 compare-tshark: build/packet_parser
 	$(PYTHON) scripts/compare_tshark.py
+
+# Explicit probe targets leave the default parser and offline S1 suites unchanged.
+WIRE_SRC = tests/test_probe_wire.c src/probe_wire.c
+WIRE_TEST = $(PYTHON) -m pytest -q tests/test_probe_wire.py
+PROBE_SAN = $(SAN) -no-pie
+
+build/test_probe_wire build/test_probe_wire_sanitize: $(WIRE_SRC) src/probe_wire.h Makefile
+	mkdir -p build
+	$(CC) $(WARN) $(DEBUG) $(EXTRA_FLAGS) -Isrc $(WIRE_SRC) -o $@
+
+build/test_probe_wire_sanitize: EXTRA_FLAGS = $(PROBE_SAN)
+
+.PHONY: test-probe-wire test-probe-wire-sanitize
+test-probe-wire: build/test_probe_wire
+	WIRE_DRIVER=$< $(WIRE_TEST)
+
+test-probe-wire-sanitize: build/test_probe_wire_sanitize
+	ASAN_OPTIONS=detect_leaks=1 WIRE_DRIVER=$< $(WIRE_TEST)
+
+SERVER_SRC = src/probe_server.c src/probe_common.c src/probe_wire.c
+SERVER_HEADERS = src/probe_common.h src/probe_wire.h
+SERVER_TEST = $(PYTHON) -m pytest -q tests/test_probe_server.py
+SERVER_WRAP = -Wl,--wrap=main,--wrap=socket,--wrap=bind,--wrap=getsockname,--wrap=clock_gettime \
+	-Wl,--wrap=poll,--wrap=__poll_chk,--wrap=recvmsg,--wrap=sendto,--wrap=write,--wrap=close
+
+build/probe_server build/probe_server_sanitize: $(SERVER_SRC) $(SERVER_HEADERS) Makefile
+	mkdir -p build
+	$(CC) $(WARN) $(DEBUG) $(EXTRA_FLAGS) -Isrc $(SERVER_SRC) -o $@
+
+build/test_probe_faults build/test_probe_faults_sanitize: $(SERVER_SRC) $(SERVER_HEADERS) tests/probe_faults.c Makefile
+	mkdir -p build
+	$(CC) $(WARN) $(DEBUG) $(EXTRA_FLAGS) -Isrc $(SERVER_SRC) tests/probe_faults.c $(SERVER_WRAP) -o $@
+
+build/probe_server_sanitize build/test_probe_faults_sanitize: EXTRA_FLAGS = $(PROBE_SAN)
+
+.PHONY: test-probe-server test-probe-server-sanitize
+test-probe-server: build/probe_server build/test_probe_faults
+	PROBE_SERVER=$< PROBE_FAULTS=build/test_probe_faults $(SERVER_TEST)
+
+test-probe-server-sanitize: build/probe_server_sanitize build/test_probe_faults_sanitize
+	ASAN_OPTIONS=detect_leaks=1 PROBE_SERVER=$< PROBE_FAULTS=build/test_probe_faults_sanitize $(SERVER_TEST)

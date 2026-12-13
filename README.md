@@ -2,7 +2,7 @@
 
 **AI-Powered Network Diagnostics for SD-WAN**
 
-**S1 and S2 PASS** · S2.1–S2.7, R03 and T04 passed independent review and owner acceptance. The independent review covered 522 Analyzer tests in three groups and 350 ordinary S1 tests. See the [test plan](docs/TEST_PLAN.md) for the interrupted first run, timings and scope. S3–S8 remain pending.
+**S1 and S2 PASS** · S2.1–S2.7, R03 and T04 passed independent review and owner acceptance. The independent review covered 522 Analyzer tests in three groups and 350 ordinary S1 tests. See the [test plan](docs/TEST_PLAN.md) for the interrupted first run, timings and scope. S3.1 and S3.2 passed independent review and owner acceptance. S3 is in progress. R08 and T05 remain incomplete.
 
 An independent engineering prototype combining a C/Linux packet parser, network diagnostics and an evidence-driven AI agent for enterprise WAN troubleshooting. It is not a production SD-WAN controller and is not affiliated with a network vendor.
 
@@ -10,7 +10,7 @@ An independent engineering prototype combining a C/Linux packet parser, network 
 The C11 parser reads classic PCAP files and decodes Ethernet II, IPv4, TCP, UDP and ICMP headers. S1.1–S1.6, R01–R02 and T01–T03 passed within the [documented test scope](docs/TEST_PLAN.md).
 
 ## Planned capabilities
-- Controlled Linux socket probing, network fault simulation and multi-link quality assessment.
+- A UDP probe client, active measurements, network fault simulation and multi-link quality assessment.
 - Read-only LLM tool calling, traceable evidence, privacy-aware diagnostics and Streamlit UI.
 - Reproducible tests and baseline-versus-agent evaluation.
 
@@ -151,6 +151,21 @@ make build/packet_parser build/test_cli_faults
 ```
 
 The local integration run passed 522 Analyzer tests and the ordinary S1 suite passed 350 tests. See the [test plan](docs/TEST_PLAN.md) for scopes and independent review status.
+
+### Loopback UDP echo server (S3.1–S3.2, PASS)
+
+Only run the server in an explicitly authorized local experiment. On Linux, build it with `make build/probe_server`. Start it with `build/probe_server --bind 127.0.0.1 --port 0`. Both options are required. Port 0 requests an exclusively bound ephemeral port. An explicit port must be in 1024–65535. Read `READY <port>` from stderr before using that endpoint. Stdout stays empty. Use SIGINT or SIGTERM to stop it early.
+
+The server accepts only [24-byte NDGP v1 requests](docs/ARCHITECTURE.md#6-socket-与链路接口) from 127.0.0.1 with a nonprivileged source port and sequence 1–100. It echoes the sequence and nonce with a reply marker. The nonce provides correlation only. Per process, the limits are 45 seconds, 4096 datagrams, 8192 wait iterations and 100 replies with at least 50 ms between sends. Invalid and rate-limited requests are dropped. Exit 0 indicates normal stop or expiry, 2 invalid arguments and 3 a runtime or budget failure. No probe client or active metrics are available yet.
+
+The first two targets below are offline. The last two explicitly start supervised loopback tests on owned endpoints. The ordinary parser targets remain offline.
+
+```bash
+make -B test-probe-wire
+make -B test-probe-wire-sanitize
+make -B test-probe-server
+make -B test-probe-server-sanitize
+```
 
 ### Tests
 
