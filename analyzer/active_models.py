@@ -86,3 +86,12 @@ class MeasurementWindow:
     window_id: str
     # Ordered L1, L2, L3. Unscheduled slots cannot supply measurements.
     slots: tuple[Measurement | None, Measurement | None, Measurement | None]
+
+
+@dataclass(frozen=True, slots=True)
+class MeasurementRound:
+    number: int
+    windows: tuple[MeasurementWindow, MeasurementWindow, MeasurementWindow]
+    # Complete canonical events including bindings, queue snapshots and timing.
+    journal: bytes
+    journal_sha256: str

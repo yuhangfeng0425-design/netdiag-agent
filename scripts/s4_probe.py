@@ -8,6 +8,7 @@ from contextlib import ExitStack
 import os
 from pathlib import Path
 import resource
+import signal
 import select
 import subprocess
 import time
@@ -28,11 +29,16 @@ def _limits(pid: int) -> None:
             raise RuntimeError("limits")
 
 
-def _reap(lab: ModuleType, child: subprocess.Popen[bytes]) -> None:
-    if child.returncode is None:
-        child.kill()
-        result = lab.supervise(child, lab.budget(2))
-        lab.need(result.status.startswith("exit:"), "probe_reap")
+# In the sealed deployment both modules share the same isolated namespace.
+if __name__ != "__main__":
+    from scripts.s4_measure import _abort, _exited
+
+
+def _remove_directory(lab: ModuleType, folder: Path, original: os.stat_result) -> None:
+    current = folder.lstat()
+    lab.secure(current, 0o711, True)
+    lab.need(os.path.samestat(original, current), "directory_changed")
+    folder.rmdir()
 
 
 def _revoke(lab: ModuleType, path: Path, original: os.stat_result) -> None:
@@ -44,7 +50,7 @@ def _revoke(lab: ModuleType, path: Path, original: os.stat_result) -> None:
 
 def _launch(lab: ModuleType, stack: ExitStack, book: "s4_lab.Ledger",
             ep: "s4_plan.Endpoint", peer: "s4_plan.Endpoint", batch: str,
-            binary_hash: str) -> subprocess.Popen[bytes]:
+            binary_hash: str, *, matrix: bool = False) -> subprocess.Popen[bytes]:
     tag, role = book.journal.tag, ep.role.value
     folder = Path("/run/nd42." + tag)
     lab.secure(folder.lstat(), 0o711, True)
@@ -54,6 +60,18 @@ def _launch(lab: ModuleType, stack: ExitStack, book: "s4_lab.Ledger",
     ns = book.namespace(ep.link, ep.role)
     net = "/run/netns/" + ep.namespace
     lab.need(ns == lab.identity(os.stat(net, follow_symlinks=False)), "namespace_changed")
+    count = COUNT
+    if matrix:
+        # The C grant verifier expects one file per role under a 12-hex tag.
+        # Never overwrite an outstanding grant to launch the next link.
+        count = 100
+        tag = lab.sha((batch + role).encode("ascii"))[:12]
+        folder = Path("/run/nd42." + tag)
+        folder.mkdir(0o700)
+        folder.chmod(0o711)
+        original_dir = folder.lstat()
+        lab.secure(original_dir, 0o711, True)
+        stack.callback(_remove_directory, lab, folder, original_dir)
     path = folder / role
     with ExitStack() as temp:
         writer = temp.enter_context(os.fdopen(os.open(
@@ -75,11 +93,11 @@ def _launch(lab: ModuleType, stack: ExitStack, book: "s4_lab.Ledger",
         child = subprocess.Popen(args, cwd="/", env=lab.ENV, start_new_session=True,
                                  stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                  stderr=subprocess.PIPE, bufsize=0, pass_fds=(fd, gate))
-        stack.callback(_reap, lab, child)
+        stack.callback(_abort, lab, child)
         _limits(child.pid)
         start = int(Path(f"/proc/{child.pid}/stat").read_bytes().rsplit(b")", 1)[1].split()[19])
         issued = time.monotonic_ns()
-        fields = ("ND42v1", tag, role, ep.link.name, book.run_id, batch, COUNT, TIMEOUT_MS,
+        fields = ("ND42v1", tag, role, ep.link.name, book.run_id, batch, count, TIMEOUT_MS,
                   ep.address, ep.port, peer.address, peer.port, book.journal.boot_id,
                   child.pid, os.getpid(), start, ns.device, ns.inode, pipe.st_dev, pipe.st_ino,
                   issued, issued + 3_000_000_000)
@@ -87,6 +105,7 @@ def _launch(lab: ModuleType, stack: ExitStack, book: "s4_lab.Ledger",
         lab.need(len(record) <= 512 and writer.write(record) == len(record), "grant_write")
         writer.close()
         lab.need(os.write(send, b"!") == 1, "release")
+        child.released_ns = time.monotonic_ns()
     return child
 
 
@@ -110,15 +129,15 @@ def run_l1(lab: ModuleType, control: "s4_lab.Lifecycle", book: "s4_lab.Ledger",
         srv = _launch(lab, stack, book, server, client, batch, server_hash)
         lab.need(select.select([srv.stderr], [], [], min(3, deadline.left()))[0], "ready_timeout")
         ready = os.read(srv.stderr.fileno(), 128)
-        lab.need(ready == b"READY 42001\n" and srv.poll() is None, "server_ready")
+        lab.need(ready == b"READY 42001\n" and not _exited(srv), "server_ready")
         control._active(deadline)
         cli = _launch(lab, stack, book, client, server, batch, client_hash)
         result = lab.supervise(cli, deadline)
         lab.need(result.status == "exit:0" and not result.err and 0 < len(result.out) <= 2400,
                  "client_result")
         control._active(deadline)
-        lab.need(srv.poll() is None, "server_exit")
-        srv.terminate()
+        lab.need(not _exited(srv), "server_exit")
+        os.kill(srv.pid, signal.SIGTERM)
         end = lab.supervise(srv, lab.budget(2))
         lab.need(end.status == "exit:0" and not end.out and not end.err, "server_result")
     event = dict(run_id=book.run_id, batch_id=batch, link_id=link.name, ready=ready.decode(),

@@ -190,8 +190,7 @@ def test_launcher_stops_and_unwinds(monkeypatch: pytest.MonkeyPatch, fault: str,
         stack.callback(os.close, r)
         with os.fdopen(w, "wb") as pipe:
             pipe.write(b"READY 42002\n" if fault == "ready" else b"READY 42001\n")
-        return SimpleNamespace(stderr=SimpleNamespace(fileno=lambda: r), pid=1 if role == "s" else 2,
-                               poll=lambda: None, terminate=lambda: None)
+        return SimpleNamespace(stderr=SimpleNamespace(fileno=lambda: r), pid=1 if role == "s" else 2)
 
     def supervise(proc, deadline):
         deadline.left()
@@ -201,6 +200,8 @@ def test_launcher_stops_and_unwinds(monkeypatch: pytest.MonkeyPatch, fault: str,
                           b"x" * (2401 if fault == "large" else 1))
 
     monkeypatch.setattr(s4_probe, "_launch", launch)
+    monkeypatch.setattr(s4_probe, "_exited", lambda child: False)
+    monkeypatch.setattr(s4_probe.os, "kill", lambda pid, sig: None)
     monkeypatch.setattr(lab, "supervise", supervise)
     monkeypatch.setattr(lab, "report", lambda fd, data: False)
     with pytest.raises(lab.Blocked, match=f"^{expected}$"):
