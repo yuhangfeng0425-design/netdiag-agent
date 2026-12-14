@@ -2,15 +2,17 @@
 
 **AI-Powered Network Diagnostics for SD-WAN**
 
-**S1–S3 PASS** · S2.1–S2.7, R03 and T04 passed independent review and owner acceptance. The independent review covered 522 Analyzer tests in three groups and 350 ordinary S1 tests. See the [test plan](docs/TEST_PLAN.md) for the interrupted first run, timings and scope. S3.1–S3.5, S3, R08 and T05 passed independent review and owner acceptance for controlled localhost and failure tests. Namespace compatibility remains unverified. S4–S8 are TODO.
+**S1–S4 PASS** · S2.1–S2.7, R03 and T04 passed independent review and owner acceptance. The independent review covered 522 Analyzer tests in three groups and 350 ordinary S1 tests. See the [test plan](docs/TEST_PLAN.md) for the interrupted first run, timings and scope. S3.1–S3.5, S3, R08 and T05 passed independent review and owner acceptance for controlled localhost and failure tests. S4.1–S4.6, S4, R09, R10, T06 and T07 passed independent review within the documented scope. S5–S8 are pending.
 
 An independent engineering prototype combining a C/Linux packet parser, network diagnostics and an evidence-driven AI agent for enterprise WAN troubleshooting. It is not a production SD-WAN controller and is not affiliated with a network vendor.
 
 ## Delivered in S1
 The C11 parser reads classic PCAP files and decodes Ethernet II, IPv4, TCP, UDP and ICMP headers. S1.1–S1.6, R01–R02 and T01–T03 passed within the [documented test scope](docs/TEST_PLAN.md).
 
+## S4 integration
+The isolated Linux lab uses three fixed UDP endpoint pairs and server-side netem to measure normal, delayed, variable-delay and loss conditions. A verified live session can evaluate one complete window at a time and return preferred and backup candidates. Evaluation never changes routes. Archived results cannot authorize a fresh decision. See the [interface](docs/ARCHITECTURE.md#65-主动测量与链路质量评估), [lab results](reports/S4_t06.json) and [quality results](reports/S4_t07.json).
+
 ## Planned capabilities
-- Network fault simulation and multi-link quality assessment.
 - Read-only LLM tool calling, traceable evidence, privacy-aware diagnostics and Streamlit UI.
 - Reproducible tests and baseline-versus-agent evaluation.
 

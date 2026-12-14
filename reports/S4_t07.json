@@ -1,0 +1,243 @@
+{
+  "requirement": "R10",
+  "test": "T07",
+  "status": "PASS",
+  "date": "2026-12-15",
+  "source": "live",
+  "profile": {
+    "id": "realtime-lab",
+    "max_jitter_ns": 20000000,
+    "max_loss_ppm": 10000,
+    "max_p95_ns": 100000000,
+    "version": 1
+  },
+  "policy": {
+    "max_age_ns": 300000000000,
+    "max_start_skew_ns": 250000000
+  },
+  "strategy": "active-lexicographic-v1",
+  "evidence_ids_resolved": 18,
+  "prior_replay": {
+    "windows": 9,
+    "qualified": 24,
+    "unqualified": 3
+  },
+  "windows": [
+    {
+      "stage": "A",
+      "ranks": [
+        [
+          "L2"
+        ],
+        [
+          "L1"
+        ],
+        [
+          "L3"
+        ]
+      ],
+      "preferred": [
+        "L2"
+      ],
+      "backup": [
+        "L1"
+      ],
+      "links": [
+        {
+          "link": "L1",
+          "state": "QUALIFIED",
+          "reasons": [
+            "within_thresholds"
+          ],
+          "jitter_ns": 40884,
+          "jitter_pairs": 99,
+          "loss_millionths": 0,
+          "p50_ns": 155500,
+          "p95_ns": 213800,
+          "samples": 100,
+          "send_errors": 0,
+          "sent": 100,
+          "timeouts": 0
+        },
+        {
+          "link": "L2",
+          "state": "QUALIFIED",
+          "reasons": [
+            "within_thresholds"
+          ],
+          "jitter_ns": 32085,
+          "jitter_pairs": 99,
+          "loss_millionths": 0,
+          "p50_ns": 151800,
+          "p95_ns": 198500,
+          "samples": 100,
+          "send_errors": 0,
+          "sent": 100,
+          "timeouts": 0
+        },
+        {
+          "link": "L3",
+          "state": "QUALIFIED",
+          "reasons": [
+            "within_thresholds"
+          ],
+          "jitter_ns": 38202,
+          "jitter_pairs": 99,
+          "loss_millionths": 0,
+          "p50_ns": 140800,
+          "p95_ns": 218800,
+          "samples": 100,
+          "send_errors": 0,
+          "sent": 100,
+          "timeouts": 0
+        }
+      ]
+    },
+    {
+      "stage": "B",
+      "ranks": [
+        [
+          "L1"
+        ],
+        [
+          "L2"
+        ]
+      ],
+      "preferred": [
+        "L1"
+      ],
+      "backup": [
+        "L2"
+      ],
+      "links": [
+        {
+          "link": "L1",
+          "state": "QUALIFIED",
+          "reasons": [
+            "within_thresholds"
+          ],
+          "jitter_ns": 53405,
+          "jitter_pairs": 99,
+          "loss_millionths": 0,
+          "p50_ns": 135000,
+          "p95_ns": 239500,
+          "samples": 100,
+          "send_errors": 0,
+          "sent": 100,
+          "timeouts": 0
+        },
+        {
+          "link": "L2",
+          "state": "QUALIFIED",
+          "reasons": [
+            "within_thresholds"
+          ],
+          "jitter_ns": 46319,
+          "jitter_pairs": 99,
+          "loss_millionths": 0,
+          "p50_ns": 50199605,
+          "p95_ns": 50323605,
+          "samples": 100,
+          "send_errors": 0,
+          "sent": 100,
+          "timeouts": 0
+        },
+        {
+          "link": "L3",
+          "state": "UNQUALIFIED",
+          "reasons": [
+            "loss_exceeded"
+          ],
+          "jitter_ns": 68844,
+          "jitter_pairs": 90,
+          "loss_millionths": 90000,
+          "p50_ns": 140600,
+          "p95_ns": 347200,
+          "samples": 91,
+          "send_errors": 0,
+          "sent": 100,
+          "timeouts": 9
+        }
+      ]
+    },
+    {
+      "stage": "C",
+      "ranks": [
+        [
+          "L1"
+        ],
+        [
+          "L3"
+        ],
+        [
+          "L2"
+        ]
+      ],
+      "preferred": [
+        "L1"
+      ],
+      "backup": [
+        "L3"
+      ],
+      "links": [
+        {
+          "link": "L1",
+          "state": "QUALIFIED",
+          "reasons": [
+            "within_thresholds"
+          ],
+          "jitter_ns": 52643,
+          "jitter_pairs": 99,
+          "loss_millionths": 0,
+          "p50_ns": 143900,
+          "p95_ns": 224900,
+          "samples": 100,
+          "send_errors": 0,
+          "sent": 100,
+          "timeouts": 0
+        },
+        {
+          "link": "L2",
+          "state": "QUALIFIED",
+          "reasons": [
+            "within_thresholds"
+          ],
+          "jitter_ns": 9597023,
+          "jitter_pairs": 99,
+          "loss_millionths": 0,
+          "p50_ns": 48345205,
+          "p95_ns": 64214213,
+          "samples": 100,
+          "send_errors": 0,
+          "sent": 100,
+          "timeouts": 0
+        },
+        {
+          "link": "L3",
+          "state": "QUALIFIED",
+          "reasons": [
+            "within_thresholds"
+          ],
+          "jitter_ns": 52393,
+          "jitter_pairs": 99,
+          "loss_millionths": 0,
+          "p50_ns": 145701,
+          "p95_ns": 260901,
+          "samples": 100,
+          "send_errors": 0,
+          "sent": 100,
+          "timeouts": 0
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "active_udp_only",
+    "same_window_only",
+    "qualified_only",
+    "experimental_not_sla",
+    "advice_only",
+    "archived_results_only",
+    "unknown_and_ties_synthetic"
+  ]
+}

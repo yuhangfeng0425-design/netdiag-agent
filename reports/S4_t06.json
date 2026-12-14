@@ -1,0 +1,65 @@
+{
+  "requirement": "R09",
+  "test": "T06",
+  "date": "2026-12-15",
+  "status": "PASS",
+  "environment": "Ubuntu 24.04 / WSL2 / iproute2 6.1.0",
+  "seed": "unsupported",
+  "prior_matrix": {
+    "rounds": 3,
+    "windows": 9,
+    "batches": 27,
+    "attempts": 2700,
+    "B_L3_timeouts": 26,
+    "B_L3_sent": 300,
+    "B_L3_queue_drops": 27
+  },
+  "integration": {
+    "rounds": 1,
+    "attempts": 900,
+    "batches": 9,
+    "timeout_ms": 200,
+    "send_errors": 0,
+    "B_L3_timeouts": 9,
+    "B_L3_sent": 100,
+    "B_L3_queue_drops": 9,
+    "max_release_skew_ns": 1644600,
+    "B_L2_p50_delta_ns": 50047805,
+    "C_L2_p50_delta_ns": 48193405,
+    "C_L2_jitter_delta_ns": 9550704
+  },
+  "faults": [
+    {
+      "trigger": "withheld_ready",
+      "observed": "timeout",
+      "children_reaped": 3,
+      "published": false,
+      "status": "failed_clean"
+    },
+    {
+      "trigger": "invalid_gate",
+      "observed": "early_server",
+      "children_reaped": 3,
+      "published": false,
+      "status": "failed_clean"
+    },
+    {
+      "trigger": "controlled_term",
+      "observed": "signal_15",
+      "children_reaped": 6,
+      "published": false,
+      "status": "failed_clean"
+    }
+  ],
+  "cleanup": {
+    "deployments": 4,
+    "verified_deletes_per_deployment": 9,
+    "inspect_remaining": 0,
+    "host_matches": 4
+  },
+  "limits": [
+    "queue_counters_include_other_traffic",
+    "no_external_targets",
+    "no_power_loss_or_controller_kill_test"
+  ]
+}
