@@ -10,6 +10,7 @@ import struct
 from threading import Lock
 import time
 
+from analyzer import link_quality as quality
 from analyzer.active_import import InvalidMeasurement, require, validate_v2
 from analyzer.active_models import Measurement, MeasurementWindow, MeasurementRound, ProcessReceipt, Sampling
 from scripts import s4_lab as lab, s4_window as matrix
@@ -220,6 +221,7 @@ class LiveSession:
         self._controller = lab.sha(controller_source(self._window, self._batch, number, self._ids))
         self.receipt = b""
         self._published: MeasurementWindow | MeasurementRound | None = None
+        self.__publication: tuple[MeasurementRound, int] | None = None
         self._once = Lock()
         self._listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         try:
@@ -255,6 +257,8 @@ class LiveSession:
             else:
                 published = MeasurementWindow(self._window, (_validate(*args), None, None))
             self._deadline.left()
+            if type(published) is MeasurementRound:
+                self.__publication = (published, time.monotonic_ns())
             self._published = published
             return self._published
         except InvalidMeasurement:
@@ -270,6 +274,25 @@ class LiveSession:
         windows = (self._published.windows if isinstance(self._published, MeasurementRound)
                    else (self._published,))
         return any(slot is value for window in windows for slot in window.slots)
+
+    def evaluate(self, window: MeasurementWindow, *, as_of_ns: int,
+                 profile: quality.BusinessProfile = quality.DEFAULT_PROFILE,
+                 policy: quality.WindowPolicy = quality.DEFAULT_POLICY) -> quality.Decision:
+        """Only an intact window from this receiver's successful publication."""
+        require(type(self) is LiveSession and os.getpid() == self._owner
+                and self.__publication is not None, "no_publication")
+        result, published_ns = self.__publication
+        require(result is self._published and type(window) is MeasurementWindow
+                and any(window is w for w in result.windows)
+                and all(self.owns(m) for m in window.slots), "foreign_window")
+        now = time.monotonic_ns()
+        require(type(as_of_ns) is int and published_ns <= as_of_ns <= now, "as_of")
+        sample, end = quality._context(result, window)
+        decision = quality._assess(window, quality._releases(sample), as_of_ns, profile, policy)
+        # An old as_of cannot extend the live lifetime of a published batch.
+        require(end <= published_ns and all(now - v.finished_ns <= policy.max_age_ns
+                                            for v in decision.links), "expired")
+        return replace(decision, source="live")
 
 
 def _timing(sample: dict, lower: int, upper: int) -> None:
