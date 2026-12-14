@@ -1,6 +1,9 @@
 #define _POSIX_C_SOURCE 200809L
 #include "probe_common.h"
 #include "probe_wire.h"
+#ifdef PROBE_LAB
+#include "probe_lab.h"
+#endif
 
 #include <errno.h>
 #include <poll.h>
@@ -11,7 +14,7 @@
 #include <unistd.h>
 
 enum {
-    MAX_WAITS = 8192, MAX_DATAGRAMS = 4096, MAX_REPLIES = 100, MAX_SEQ = 100,
+    MAX_WAITS = 8192, MAX_DATAGRAMS = 4096, MAX_REPLIES = 100,
     STOP_CHECK_MS = 250, MIN_GAP_NS = 50000000
 };
 static volatile sig_atomic_t stopping;
@@ -45,15 +48,33 @@ static bool diagnostic(const char *line)
            write(STDERR_FILENO, line, n) == (ssize_t)n;
 }
 
+typedef struct {
+    struct sockaddr_in peer;
+    unsigned limit;
+} policy_t;
+
+static bool permitted(const struct sockaddr_in *addr, socklen_t size,
+                      const struct sockaddr_in *expected)
+{
+#ifdef PROBE_LAB
+    return size == sizeof *addr && addr->sin_family == AF_INET &&
+           addr->sin_addr.s_addr == expected->sin_addr.s_addr && addr->sin_port == expected->sin_port;
+#else
+    (void)expected;
+    return probe_local_endpoint(addr, size);
+#endif
+}
+
 static const char *start_server(int fd, struct sockaddr_in *local)
 {
-    const in_port_t requested = local->sin_port;
+    const struct sockaddr_in requested = *local;
     if (bind(fd, (struct sockaddr *)local, sizeof *local) != 0) {
         return "bind_error\n";
     }
     socklen_t length = sizeof *local;
     if (getsockname(fd, (struct sockaddr *)local, &length) != 0 ||
-        !probe_local_endpoint(local, length) || (requested && requested != local->sin_port)) {
+        !permitted(local, length, &requested) ||
+        (requested.sin_port && requested.sin_port != local->sin_port)) {
         return "endpoint_error\n";
     }
     char line[32];
@@ -65,6 +86,7 @@ static const char *start_server(int fd, struct sockaddr_in *local)
 }
 
 typedef struct {
+    const policy_t *policy;
     unsigned datagrams;
     unsigned replies;
     uint64_t last_reply_ns;
@@ -90,9 +112,10 @@ static const char *handle_request(int fd, in_port_t port, probe_clock_t *clock,
     ++counts->datagrams;
     probe_message_t message;
     if ((header.msg_flags & MSG_TRUNC) ||
-        !probe_local_endpoint(&peer, header.msg_namelen) || peer.sin_port == port ||
+        !permitted(&peer, header.msg_namelen, &counts->policy->peer) ||
+        peer.sin_port == port ||
         size != PROBE_WIRE_SIZE || !probe_decode(wire, sizeof wire, &message) ||
-        message.kind != PROBE_REQUEST || message.seq > MAX_SEQ) {
+        message.kind != PROBE_REQUEST || message.seq > counts->policy->limit) {
         return NULL;
     }
 
@@ -103,7 +126,7 @@ static const char *handle_request(int fd, in_port_t port, probe_clock_t *clock,
         (counts->replies && clock->now_ns - counts->last_reply_ns < MIN_GAP_NS)) {
         return NULL;
     }
-    if (counts->replies >= MAX_REPLIES) {
+    if (counts->replies >= counts->policy->limit) {
         return "reply_limit\n";
     }
     message.kind = PROBE_REPLY;
@@ -120,9 +143,9 @@ static const char *handle_request(int fd, in_port_t port, probe_clock_t *clock,
     return NULL;
 }
 
-static const char *serve(int fd, in_port_t port, probe_clock_t *clock)
+static const char *serve(int fd, in_port_t port, probe_clock_t *clock, const policy_t *policy)
 {
-    server_counts_t counts = {0};
+    server_counts_t counts = {.policy = policy};
     unsigned waits = 0;
     while (!stopping) {
         if (!probe_clock_update(clock)) {
@@ -174,16 +197,33 @@ int main(int argc, char *argv[])
         diagnostic("signal_error\n");
         return 3;
     }
+#ifdef PROBE_LAB
+    probe_grant_t grant;
+    if (!probe_lab_load(argc, argv, 's', &grant)) {
+        diagnostic("grant_error\n");
+        return 2;
+    }
+    struct sockaddr_in local = grant.local;
+    const policy_t policy = {.peer = grant.peer, .limit = grant.count};
+#else
+    const policy_t policy = {.limit = MAX_REPLIES};
     struct sockaddr_in local;
     if (!probe_bind_args(argc, argv, &local)) {
         diagnostic("argument_error\n");
         return 2;
     }
+#endif
     probe_clock_t clock;
     if (!probe_clock_start(&clock, UINT64_C(45000000000))) {
         diagnostic("clock_error\n");
         return 3;
     }
+#ifdef PROBE_LAB
+    if (!probe_lab_current(&grant)) {
+        diagnostic("grant_error\n");
+        return 2;
+    }
+#endif
     const int fd = socket(AF_INET, SOCK_DGRAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
     if (fd < 0) {
         diagnostic("socket_error\n");
@@ -191,7 +231,7 @@ int main(int argc, char *argv[])
     }
     const char *error = fd == STDERR_FILENO ? "ready_error\n" : start_server(fd, &local);
     if (!error && !stopping) {
-        error = serve(fd, local.sin_port, &clock);
+        error = serve(fd, local.sin_port, &clock, &policy);
     }
     const bool close_failed = close(fd) != 0;
     if (!error && hangup) {

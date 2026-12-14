@@ -43,6 +43,8 @@ static int diagnostic(const char *message, int code)
 typedef struct {
     char data[OUTPUT_LIMIT];
     size_t size;
+    const char *identity;
+    unsigned version;
 } batch_t;
 
 static bool append(batch_t *batch, const char *line, int n)
@@ -75,9 +77,9 @@ static bool append_probe(batch_t *batch, const probe_result_t *row)
         return false;
     }
     const int n = snprintf(line, sizeof line,
-        "{\"schema_version\":1,\"type\":\"probe\",\"link_id\":\"loopback\",\"seq\":%" PRIu32
+        "{\"schema_version\":%u,\"type\":\"probe\",%s,\"seq\":%" PRIu32
         ",\"sent\":%s,\"received\":%s,\"rtt_ms\":%s,\"timeout\":%s,\"status\":\"%s\"}\n",
-        row->seq, ok || timeout ? "true" : "false", ok ? "true" : "false", rtt,
+        batch->version, batch->identity, row->seq, ok || timeout ? "true" : "false", ok ? "true" : "false", rtt,
         timeout ? "true" : "false", ok ? "ok" : timeout ? "timeout" : "send_error");
     return append(batch, line, n);
 }
@@ -92,10 +94,11 @@ static bool append_summary(batch_t *batch, const probe_summary_t *s)
         return false;
     }
     const int n = snprintf(line, sizeof line,
-        "{\"schema_version\":1,\"type\":\"summary\",\"link_id\":\"loopback\","
+        "{\"schema_version\":%u,\"type\":\"summary\",%s,"
         "\"attempts\":%u,\"timeout_ms\":%u,\"sent_count\":%u,\"send_errors\":%u,"
         "\"sample_count\":%u,\"timeouts\":%u,\"loss_rate\":%s,\"rtt_p50_ms\":%s,"
         "\"rtt_p95_ms\":%s,\"jitter_pairs\":%u,\"jitter_ms\":%s}\n",
+        batch->version, batch->identity,
         s->attempts, s->timeout_ms, s->sent_count, s->send_errors, s->sample_count,
         s->timeouts, loss, p50, p95, s->jitter_pairs, jitter);
     return append(batch, line, n);
@@ -145,10 +148,19 @@ int main(int argc, char *argv[])
     if (!handlers()) {
         return diagnostic("signal_error\n", 3);
     }
+#ifdef PROBE_LAB
+    probe_grant_t grant;
+    if (!probe_lab_load(argc, argv, 'c', &grant)) {
+        return diagnostic("grant_error\n", 2);
+    }
+    probe_config_t config = {.grant = &grant, .peer = grant.peer, .count = grant.count,
+                             .timeout_ms = grant.timeout_ms};
+#else
     probe_config_t config;
     if (!probe_client_args(argc, argv, &config)) {
         return diagnostic("argument_error\n", 2);
     }
+#endif
     probe_clock_t clock;
     if (!probe_clock_start(&clock, UINT64_C(30000000000))) {
         return diagnostic("clock_error\n", 3);
@@ -162,7 +174,18 @@ int main(int argc, char *argv[])
     if (!probe_summarize(rows, config.count, config.count, config.timeout_ms, &summary)) {
         return diagnostic("batch_error\n", 3);
     }
-    batch_t batch = {.size = 0};
+#ifdef PROBE_LAB
+    char identity[128];
+    int length = snprintf(identity, sizeof identity,
+        "\"link_id\":\"%s\",\"run_id\":\"%s\",\"batch_id\":\"%s\"",
+        grant.link, grant.run, grant.batch);
+    if (length <= 0 || (size_t)length >= sizeof identity) {
+        return diagnostic("format_error\n", 3);
+    }
+    batch_t batch = {.identity = identity, .version = 2};
+#else
+    batch_t batch = {.identity = "\"link_id\":\"loopback\"", .version = 1};
+#endif
     for (unsigned i = 0; i < config.count; ++i) {
         if (!append_probe(&batch, &rows[i])) {
             return diagnostic("format_error\n", 3);

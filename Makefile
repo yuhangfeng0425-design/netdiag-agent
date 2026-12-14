@@ -161,3 +161,36 @@ test-probe-integration-sanitize: build/probe_client_sanitize build/probe_server_
 PROBE_SUITES = test-probe-wire test-probe-server test-probe-client test-probe-stats test-probe-integration
 test-probe: $(PROBE_SUITES)
 test-probe-sanitize: $(addsuffix -sanitize,$(PROBE_SUITES))
+
+# No endpoint options. Only a supervised, one-use grant can start a lab probe.
+LAB_DEPS = src/probe_lab.c src/probe_lab.h src/probe_run.h Makefile
+build/probe_lab_client build/probe_lab_client_sanitize: $(CLIENT_SRC) $(CLIENT_HEADERS) $(LAB_DEPS)
+	mkdir -p build
+	$(CC) $(WARN) $(DEBUG) $(EXTRA_FLAGS) -DPROBE_LAB -Isrc $(CLIENT_SRC) src/probe_lab.c -o $@
+
+build/probe_lab_server build/probe_lab_server_sanitize: $(SERVER_SRC) $(SERVER_HEADERS) $(LAB_DEPS)
+	mkdir -p build
+	$(CC) $(WARN) $(DEBUG) $(EXTRA_FLAGS) -DPROBE_LAB -Isrc $(SERVER_SRC) src/probe_lab.c -o $@
+
+build/probe_lab_client_sanitize build/probe_lab_server_sanitize: EXTRA_FLAGS = $(PROBE_SAN)
+
+LAB_WRAP = -Wl,--wrap=main,--wrap=getresuid,--wrap=getresgid,--wrap=getgroups,--wrap=read \
+	-Wl,--wrap=fstat,--wrap=lstat,--wrap=socket,--wrap=bind,--wrap=getsockname,--wrap=connect \
+	-Wl,--wrap=clock_gettime,--wrap=poll,--wrap=__poll_chk,--wrap=send,--wrap=recvmsg,--wrap=sendto
+build/test_lab_client build/test_lab_client_sanitize: $(CLIENT_SRC) $(CLIENT_HEADERS) $(LAB_DEPS) tests/probe_lab_trace.c
+	mkdir -p build
+	$(CC) $(WARN) $(DEBUG) $(EXTRA_FLAGS) -DPROBE_LAB -Isrc $(CLIENT_SRC) src/probe_lab.c tests/probe_lab_trace.c $(LAB_WRAP) -o $@
+
+build/test_lab_server build/test_lab_server_sanitize: $(SERVER_SRC) $(SERVER_HEADERS) $(LAB_DEPS) tests/probe_lab_trace.c
+	mkdir -p build
+	$(CC) $(WARN) $(DEBUG) $(EXTRA_FLAGS) -DPROBE_LAB -Isrc $(SERVER_SRC) src/probe_lab.c tests/probe_lab_trace.c $(LAB_WRAP) -o $@
+
+build/test_lab_server_sanitize build/test_lab_client_sanitize: EXTRA_FLAGS = $(PROBE_SAN)
+
+LAB_TARGETS = build/probe_lab_server build/probe_lab_client build/test_lab_server build/test_lab_client
+.PHONY: test-probe-lab test-probe-lab-sanitize
+test-probe-lab: $(LAB_TARGETS)
+	$(PYTHON) -m pytest -q tests/test_probe_lab.py
+
+test-probe-lab-sanitize: $(addsuffix _sanitize,$(LAB_TARGETS))
+	ASAN_OPTIONS=detect_leaks=1 LAB_SUFFIX=_sanitize $(PYTHON) -m pytest -q tests/test_probe_lab.py

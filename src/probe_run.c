@@ -11,6 +11,7 @@
 
 enum { MAX_WAITS = 256, MAX_RANDOM = 16 };
 
+#ifndef PROBE_LAB
 bool probe_client_args(int argc, char *argv[], probe_config_t *config)
 {
     if (argc != 9) {
@@ -36,6 +37,14 @@ bool probe_client_args(int argc, char *argv[], probe_config_t *config)
     }
     *config = cfg;
     return true;
+}
+#endif
+
+static bool matches(const struct sockaddr_in *addr, socklen_t length,
+                    const struct sockaddr_in *expected)
+{
+    return length == sizeof *addr && addr->sin_family == AF_INET &&
+           addr->sin_port == expected->sin_port && addr->sin_addr.s_addr == expected->sin_addr.s_addr;
 }
 
 typedef struct {
@@ -151,9 +160,7 @@ static const char *await_reply(const run_t *run, const probe_message_t *request,
         }
         probe_message_t reply;
         if (arrival < end && !(header.msg_flags & MSG_TRUNC) && n == PROBE_WIRE_SIZE &&
-            probe_local_endpoint(&peer, header.msg_namelen) &&
-            peer.sin_port == run->config->peer.sin_port &&
-            peer.sin_addr.s_addr == run->config->peer.sin_addr.s_addr &&
+            matches(&peer, header.msg_namelen, &run->config->peer) &&
             probe_decode(wire, sizeof wire, &reply) && probe_reply_matches(request, &reply)) {
             row->status = PROBE_OK;
             row->rtt_ns = arrival - start;
@@ -198,15 +205,24 @@ static const char *run_one(run_t *run, uint32_t seq, probe_result_t *row)
 }
 
 /* Borrow fd. probe_run owns the single close on every setup/run outcome. */
-static const char *setup(int fd, const struct sockaddr_in *peer)
+static const char *setup(int fd, const probe_config_t *config)
 {
+    const struct sockaddr_in *peer = &config->peer;
+#ifdef PROBE_LAB
+    struct sockaddr_in local = config->grant->local;
+#else
     struct sockaddr_in local = {.sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
+#endif
     if (bind(fd, (struct sockaddr *)&local, sizeof local) != 0) {
         return "bind_error\n";
     }
     socklen_t length = sizeof local;
     if (getsockname(fd, (struct sockaddr *)&local, &length) != 0 ||
+#ifdef PROBE_LAB
+        !matches(&local, length, &config->grant->local)) {
+#else
         !probe_local_endpoint(&local, length) || local.sin_port == peer->sin_port) {
+#endif
         return "endpoint_error\n";
     }
     if (connect(fd, (const struct sockaddr *)peer, sizeof *peer) != 0) {
@@ -220,7 +236,14 @@ const char *probe_run(const probe_config_t *config, probe_clock_t *clock,
 {
     if (!config || !clock || !cancel || !rows ||
         !probe_budget_valid(config->count, config->timeout_ms) ||
+#ifdef PROBE_LAB
+        !config->grant || config->count != config->grant->count ||
+        config->timeout_ms != config->grant->timeout_ms ||
+        !matches(&config->peer, sizeof config->peer, &config->grant->peer) ||
+        !probe_lab_current(config->grant)) {
+#else
         !probe_local_endpoint(&config->peer, sizeof config->peer)) {
+#endif
         return "config_error\n";
     }
     const int fd = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
@@ -229,7 +252,7 @@ const char *probe_run(const probe_config_t *config, probe_clock_t *clock,
     }
     run_t run = {.fd = fd, .config = config, .clock = clock, .cancel = cancel};
     const char *error = fd == STDOUT_FILENO || fd == STDERR_FILENO
-                            ? "stdio_error\n" : setup(fd, &config->peer);
+                            ? "stdio_error\n" : setup(fd, config);
     for (uint32_t i = 0; !error && i < config->count; ++i) {
         error = run_one(&run, i + 1, &rows[i]);
     }

@@ -2,6 +2,9 @@
 #define NETDIAG_PROBE_RUN_H
 
 #include "probe_common.h"
+#ifdef PROBE_LAB
+#include "probe_lab.h"
+#endif
 #include <signal.h>
 #include <stddef.h>
 
@@ -18,6 +21,9 @@ static inline bool probe_budget_valid(unsigned count, unsigned ms)
 }
 
 typedef struct {
+#ifdef PROBE_LAB
+    const probe_grant_t *grant;
+#endif
     struct sockaddr_in peer;
     uint16_t count;
     uint16_t timeout_ms;
