@@ -2,7 +2,7 @@
 
 **AI-Powered Network Diagnostics for SD-WAN**
 
-**S1–S4 PASS** · S2.1–S2.7, R03 and T04 passed independent review and owner acceptance. The independent review covered 522 Analyzer tests in three groups and 350 ordinary S1 tests. See the [test plan](docs/TEST_PLAN.md) for the interrupted first run, timings and scope. S3.1–S3.5, S3, R08 and T05 passed independent review and owner acceptance for controlled localhost and failure tests. S4.1–S4.6, S4, R09, R10, T06 and T07 passed independent review within the documented scope. S5–S8 are pending.
+**S1–S5 technical acceptance passed** · S2.1–S2.7, R03 and T04 passed independent review and owner acceptance. The independent review covered 522 Analyzer tests in three groups and 350 ordinary S1 tests. See the [test plan](docs/TEST_PLAN.md) for the interrupted first run, timings and scope. S3.1–S3.5, S3, R08 and T05 passed independent review and owner acceptance for controlled localhost and failure tests. S4.1–S4.6, S4, R09, R10, T06 and T07 passed independent review within the documented scope. S5 covers R04, R05, R12, T08 and T09. S6–S8 are pending.
 
 An independent engineering prototype combining a C/Linux packet parser, network diagnostics and an evidence-driven AI agent for enterprise WAN troubleshooting. It is not a production SD-WAN controller and is not affiliated with a network vendor.
 
@@ -12,8 +12,15 @@ The C11 parser reads classic PCAP files and decodes Ethernet II, IPv4, TCP, UDP 
 ## S4 integration
 The isolated Linux lab uses three fixed UDP endpoint pairs and server-side netem to measure normal, delayed, variable-delay and loss conditions. A verified live session can evaluate one complete window at a time and return preferred and backup candidates. Evaluation never changes routes. Archived results cannot authorize a fresh decision. See the [interface](docs/ARCHITECTURE.md#65-主动测量与链路质量评估), [lab results](reports/S4_t06.json) and [quality results](reports/S4_t07.json).
 
+## S5 evidence-based diagnostics
+The agent uses native Function Calling with DeepSeek `deepseek-flash`. It projects supported questions into a local intent and bounded conditions. The model receives that projection and sanitized tool results. It can choose from the six read-only tools `get_flow_stats`, `analyze_tcp`, `analyze_rtt`, `inspect_packets`, `compare_links` and `analyze_connections`.
+
+The model selects facts by metric and evidence ID. The host verifies the target and evidence, reads values locally and renders a six-field report with limitations and confidence. The vocabulary is finite. Link comparisons require a current, trusted lab session. Live model use requires explicit approval. Offline packet analysis remains available without model access.
+
+The [test plan](docs/TEST_PLAN.md) separates offline checks of all six tools from a live smoke test of one synthetic packet-count question.
+
 ## Planned capabilities
-- Read-only LLM tool calling, traceable evidence, privacy-aware diagnostics and Streamlit UI.
+- Local Streamlit interface and system integration.
 - Reproducible tests and baseline-versus-agent evaluation.
 
 ## Documentation
@@ -227,7 +234,7 @@ For a separate offline comparison, run `make compare-tshark` with tshark on PATH
 S1.6 verification on Linux passed 350 pytest cases in each of the ordinary and ASan/UBSan builds with leak detection enabled for the latter. The WSL comparison with tshark 4.2.2 matched 1,376 of 1,376 comparable values across 88 synthetic records. See the [test plan](docs/TEST_PLAN.md) for exclusions and scope.
 
 ## Scope and limitations
-Offline classic PCAP analysis and explicitly authorized local network experiments only. Packet observations may be incomplete; suspected retransmissions are not direct proof of link packet loss. Recommendations do not automatically change network configuration. Raw traffic and credentials must not be sent to external models or published.
+Classic PCAP parsing runs locally. Network experiments and live model requests require explicit authorization. Packet observations may be incomplete; suspected retransmissions are not direct proof of link packet loss. Recommendations do not automatically change network configuration. Raw traffic and credentials must not be sent to external models or published.
 
 ## Future work (out of V1.0 scope)
 VXLAN parsing, real-time capture, MCP server integration and local model deployment.

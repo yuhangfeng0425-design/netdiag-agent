@@ -2,6 +2,18 @@
 
 表中指标为验收目标。测试报告须记录命令、版本、样本、实际结果和失败。
 
+## 2026-12-16 · S5 技术验收 PASS
+
+R04、R05、R12、T08、T09 在下列范围内通过。离线回归和真实烟测分别计证。
+
+- 离线相关回归 655/655 通过。使用合成抓包、受控链路数据和 fake provider 验证六工具、多轮选择、预算与停机、目标及证据绑定、六字段报告和逐轮外发检查。以下命令在普通 Linux 用户环境中运行，不需要模型密钥。
+- 真实烟测使用 DeepSeek `deepseek-flash`。S5.1 验证原生函数调用。S5.3 使用合成 MIX 抓包查询首流报文数，前三次分别因数值、假设和目标校验未完成。第四次经两轮响应、一次 `get_flow_stats` 得到 2 个报文，报告保留捕获范围及截断限制。真实验证限于该最短闭环，未覆盖其余工具的真实模型表现或后续对照评测。
+
+```bash
+make build/packet_parser
+python3 -B -m pytest -q -p no:cacheprovider tests/test_s51_poc.py tests/test_s52_tools.py tests/test_s52_live.py tests/test_s53_*.py
+```
+
 ## 2026-12-15 · S4 综合验收 PASS
 
 负责人转达 GPT 独立验收结果，S4.6、S4、R09、R10、T06、T07 在下列范围内均为 PASS。以下为 Codex 在授权 WSL2 隔离环境的实测、历史证据复用与离线测试。下方历史阶段状态按原时间保留。
