@@ -2,7 +2,7 @@
 
 **AI-Powered Network Diagnostics for SD-WAN**
 
-**S1–S5 technical acceptance passed** · S2.1–S2.7, R03 and T04 passed independent review and owner acceptance. The independent review covered 522 Analyzer tests in three groups and 350 ordinary S1 tests. See the [test plan](docs/TEST_PLAN.md) for the interrupted first run, timings and scope. S3.1–S3.5, S3, R08 and T05 passed independent review and owner acceptance for controlled localhost and failure tests. S4.1–S4.6, S4, R09, R10, T06 and T07 passed independent review within the documented scope. S5 covers R04, R05, R12, T08 and T09. S6–S8 are pending.
+**S1–S6 technical acceptance passed** · S2.1–S2.7, R03 and T04 passed independent review and owner acceptance. The independent review covered 522 Analyzer tests in three groups and 350 ordinary S1 tests. See the [test plan](docs/TEST_PLAN.md) for the interrupted first run, timings and scope. S3.1–S3.5, S3, R08 and T05 passed independent review and owner acceptance for controlled localhost and failure tests. S4.1–S4.6, S4, R09, R10, T06 and T07 passed independent review within the documented scope. S5 covers R04, R05, R12, T08 and T09. S6 covers R06 and T10. S7 and S8 are pending.
 
 An independent engineering prototype combining a C/Linux packet parser, network diagnostics and an evidence-driven AI agent for enterprise WAN troubleshooting. It is not a production SD-WAN controller and is not affiliated with a network vendor.
 
@@ -19,8 +19,19 @@ The model selects facts by metric and evidence ID. The host verifies the target 
 
 The [test plan](docs/TEST_PLAN.md) separates offline checks of all six tools from a live smoke test of one synthetic packet-count question.
 
+## S6 local dashboard
+
+From the project root on WSL2/Linux, use the project virtual environment and open http://127.0.0.1:8512 after startup.
+
+```bash
+make build/packet_parser
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -B -m streamlit run app/main.py --server.address=127.0.0.1 --server.port=8512 --server.headless=true --browser.gatherUsageStats=false
+```
+
+Upload an authorized classic PCAP (up to 50 MiB) and start analysis. Packet analysis and archived link results work offline. The UI cannot start probes. For a paid diagnosis, supply `DEEPSEEK_API_KEY` through the server environment and approve one diagnosis in the UI. One diagnosis may make several requests. The guardian checks Linux subreaper support, parent-death signaling and access to the procfs children list before starting the worker. Stop the server with Ctrl+C.
+
 ## Planned capabilities
-- Local Streamlit interface and system integration.
 - Reproducible tests and baseline-versus-agent evaluation.
 
 ## Documentation

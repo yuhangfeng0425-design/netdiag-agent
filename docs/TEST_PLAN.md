@@ -408,3 +408,16 @@ S1.3、R01 和 T01 已通过验收。CLI 测试核对四种字节序和精度组
 
 ## 发布报告模板（完成后另建 TEST_REPORT.md）
 环境/版本；测试日期；测试 ID；命令；样本/配置；预期；实际；PASS/FAIL/SKIP；失败原因；证据路径；复测记录；未覆盖范围。SKIP 不等于 PASS。
+
+## 2026-12-16 · S6 技术验收通过，R06 与 T10 最终通过
+
+- 本地界面在 WSL2、Python 3.12.3、Streamlit 1.68.0 上验证。正式启动见 README 的 S6 local dashboard。覆盖正常及无效导入、协议与双向流统计、TCP 与 RTT、历史链路、问答、调用记录、证据查看、报告下载、无密钥、超时、错误提示及清除会话。历史结果不能作为当前现场窗口。
+- S6.2 离线综合回归 128/128。独立 Linux 环境缺少 procfs children 接口，初审非 Streamlit 测试 96 通过、11 失败，另 21 项未独立执行。修复后在启动 Worker 前检查监督能力，无法建立时拒绝诊断，离线分析仍可用。修复相关回归及清洁重建为同组 63/63，独立进程探针 7/7、提示探针 1/1。各组不累加。
+- 负责人通过正式 app/main.py 执行一次真实 DeepSeek deepseek-flash 诊断，人工验收 14/14。合成 MIX.pcap 共 469 B，7 个报文、3 条双向流、2 条 TCP 连接、0 条排除。默认问题 “How many packets are in the first flow?” 对应首流 2 个报文、108 B。两轮响应、两次请求、一次 get_flow_stats，报告与引用支持结论。回查证据及下载 UTF-8 JSON 后请求数仍为 2，授权复位，清除会话后旧证据失效。
+- 真实 UI 烟测仅覆盖该合成样本和问题，未独立核对服务商账单。未覆盖所有工具的真实调用或后续对照评测。监督依赖运行期间可用的 Linux 进程接口。
+
+修复相关离线回归命令（项目测试环境，已构建 C 解析器）：
+
+```bash
+env -u DEEPSEEK_API_KEY PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 .venv/bin/python -B -m pytest -vs --tb=short -p no:cacheprovider tests/test_s62_process.py tests/test_s62_ui.py tests/test_s61_ui.py tests/test_s61_analysis.py
+```
