@@ -421,3 +421,13 @@ S1.3、R01 和 T01 已通过验收。CLI 测试核对四种字节序和精度组
 ```bash
 env -u DEEPSEEK_API_KEY PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 .venv/bin/python -B -m pytest -vs --tb=short -p no:cacheprovider tests/test_s62_process.py tests/test_s62_ui.py tests/test_s61_ui.py tests/test_s61_analysis.py
 ```
+
+<!-- S81 -->
+## 2026-12-17 · S7 关闭与 S8 验收准备
+
+各阶段的 TODO、待审和“未覆盖后续评测”均指记录当时。第 383–410 行的验收目标、实验数据、对照要求和报告模板保持不变。S6 的启动入口见 README「离线演示」。最新状态见 [TEST_REPORT.md 候选](../TEST_REPORT.md)。
+
+- S7.1 和 S7.2 FINAL PASS。干净源码回归复用了已有虚拟环境。普通 2,770 项及其中 807 项检测变体通过，首测受限与复测范围见[历史实测第 5 节](../reports/S7_EVALUATION.md)。独立审核未重跑这两组全量。
+- S7.3 PASS WITH LIMITATIONS，S7.4 FINAL PASS，S7 CLOSED WITH LIMITATIONS。两份 S7 报告保持终审原件字节，候选时态以本条更新。真实对照按 12 题各组各一次，保留全部失败。B 具有工具能力，实际调用 0 次，无多轮收益证据。冻结条款未设调用次数下限或胜过基线的要求，不因零调用重跑付费实验。
+- R11/T11 PARTIAL。29 项引用存在性均已核实，逐项支持性来自双 AI。评阅调整发生在实验后，人工仅认可 E01A、E09B 抽查并裁定分歧。剩余支持性待负责人逐引用核实。保留失败项和原始评分，补核结果另记。
+- R07/T12 PENDING。全新依赖安装、干净构建、README 正反例与无密钥 UI、全量及检测复验、清理和最终 Git 隐私核验尚待执行。未运行项不计 PASS。全部冻结需求通过前不宣布 V1.0 完成。

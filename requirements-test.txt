@@ -1,0 +1,4 @@
+# Full offline regression, including Streamlit AppTest and the S7 schema checks.
+-r requirements.txt
+pytest==9.2.0
+jsonschema==4.26.0

@@ -486,7 +486,43 @@ def _history(history: list[Record]) -> None:
                     and item["content"].startswith("tool_rejected:"), "history")
 
 
-def request(question: str, history: list[Record], final: bool) -> bytes:
+class _Initial:
+    """Fixed local read set for paired evaluation. Never accept caller-supplied facts."""
+    __slots__ = ("_raw",)
+
+    def __init__(self, session: DiagnosticSession):
+        require(type(session) is DiagnosticSession, "session")
+        docs = []
+
+        def collect(name: str, args: Record) -> Record:
+            raw = session.dispatch(name, canonical(args))
+            require(not wire_unsafe(raw), "unsafe_tool_output")
+            doc = decode(raw)
+            require(doc["status"] == "ok" and not doc["data"]["truncated"], "initial_data")
+            for ref in doc["evidence_ids"]:
+                session.resolve(ref, ref.split("_", 1)[0])
+            doc.update(tool=name, conditions=args)
+            docs.append(doc)
+            return doc["data"]
+
+        flows = collect("get_flow_stats", {"flow_id": None, "limit": 2})
+        for row in flows["rows"]:
+            if row["protocol"] == 6:
+                for name in ("analyze_tcp", "analyze_rtt"):
+                    collect(name, {"flow_id": row["flow"]})
+        self._raw = encode({"initial_statistics": docs})
+        require(len(self._raw) <= MAX_BODY // 2 and not wire_unsafe(self._raw), "initial_data")
+
+    @property
+    def content(self) -> str:
+        return self._raw.decode("ascii")
+
+    def documents(self) -> list[Record]:
+        return decode(self._raw)["initial_statistics"]
+
+
+def request(question: str, history: list[Record], final: bool, *,
+            initial: _Initial | None = None) -> bytes:
     """Rebuild the whole stateless input from the local whitelist. No provider state.
 
     The operator wording stays local: only its safe projection is transmitted.
@@ -498,6 +534,9 @@ def request(question: str, history: list[Record], final: bool) -> bytes:
     require(len(contract.encode("utf-8")) <= MAX_QUESTION, "request_size")
     inputs: list[Record] = [{"role": "user", "content": contract},
                             {"role": "user", "content": canonical(goal)}]
+    if initial is not None:
+        require(type(initial) is _Initial, "initial_data")
+        inputs.append({"role": "user", "content": initial.content})
     inputs.extend(history)
     payload = {"model": MODEL, "reasoning": {"effort": "none"},
                "max_output_tokens": MAX_OUTPUT_TOKENS, "input": inputs,

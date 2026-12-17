@@ -1,0 +1,309 @@
+{
+  "scope": "synthetic paired single run, two AI reviews and limited human spot checks; post-run citation-set ruling",
+  "model": "deepseek-flash",
+  "runs_per_arm_per_case": 1,
+  "cohorts": {
+    "normal": 4,
+    "abnormal": 4,
+    "insufficient": 4
+  },
+  "http_200": 24,
+  "validated_reports": 10,
+  "failed": 14,
+  "failure_detail": {
+    "goal_metric_mismatch": 1,
+    "report_format_mismatch": 1,
+    "goal_evidence_mismatch": 6,
+    "report_unsupported_cause": 1,
+    "goal_value_unavailable": 5
+  },
+  "units": {
+    "elapsed_ms": "ms per slot or group sum",
+    "estimated_micro_cny": "micro-CNY local estimate only",
+    "metrics": "numerator / denominator, value is fraction"
+  },
+  "groups": {
+    "A": {
+      "planned": 12,
+      "attempted": 12,
+      "pending": 0,
+      "normal": 4,
+      "correct": 3,
+      "alarms": 0,
+      "unknown_claims": 0,
+      "normal_unresolved": 0,
+      "failed": 9,
+      "reasons": {
+        "invalid_output": 6,
+        "invalid_reference": 3
+      },
+      "citations": 15,
+      "supported": 7,
+      "missing": 0,
+      "elapsed_ms": 6164,
+      "requests": 12,
+      "unknown_usage": 0,
+      "tools": 0,
+      "tool_errors": 0,
+      "input_tokens": 16578,
+      "output_tokens": 711,
+      "not_run": 0,
+      "total_tokens": 17289,
+      "estimated_micro_cny": 38844,
+      "failure_rate": {
+        "numerator": 9,
+        "denominator": 12,
+        "value": 0.75
+      },
+      "metrics": {
+        "accuracy": {
+          "numerator": 3,
+          "denominator": 12,
+          "value": 0.25
+        },
+        "false_alarm": {
+          "numerator": 0,
+          "denominator": 4,
+          "value": 0.0
+        },
+        "evidence": {
+          "numerator": 7,
+          "denominator": 15,
+          "value": 0.4666666666666667
+        },
+        "missing": {
+          "numerator": 0,
+          "denominator": 12,
+          "value": 0.0
+        }
+      },
+      "mean_elapsed_ms": 513.67
+    },
+    "B": {
+      "planned": 12,
+      "attempted": 12,
+      "pending": 0,
+      "normal": 4,
+      "correct": 7,
+      "alarms": 0,
+      "unknown_claims": 0,
+      "normal_unresolved": 0,
+      "failed": 5,
+      "reasons": {
+        "invalid_output": 2,
+        "invalid_reference": 3
+      },
+      "citations": 14,
+      "supported": 10,
+      "missing": 2,
+      "elapsed_ms": 5846,
+      "requests": 12,
+      "unknown_usage": 0,
+      "tools": 0,
+      "tool_errors": 0,
+      "input_tokens": 25410,
+      "output_tokens": 612,
+      "not_run": 0,
+      "total_tokens": 26022,
+      "estimated_micro_cny": 55716,
+      "failure_rate": {
+        "numerator": 5,
+        "denominator": 12,
+        "value": 0.4166666666666667
+      },
+      "metrics": {
+        "accuracy": {
+          "numerator": 7,
+          "denominator": 12,
+          "value": 0.5833333333333334
+        },
+        "false_alarm": {
+          "numerator": 0,
+          "denominator": 4,
+          "value": 0.0
+        },
+        "evidence": {
+          "numerator": 10,
+          "denominator": 14,
+          "value": 0.7142857142857143
+        },
+        "missing": {
+          "numerator": 2,
+          "denominator": 12,
+          "value": 0.16666666666666666
+        }
+      },
+      "mean_elapsed_ms": 487.17
+    }
+  },
+  "pairs": {
+    "E01": {
+      "A": {
+        "state": "answered",
+        "correct": true,
+        "elapsed_ms": 503
+      },
+      "B": {
+        "state": "answered",
+        "correct": true,
+        "elapsed_ms": 429
+      }
+    },
+    "E02": {
+      "B": {
+        "state": "answered",
+        "correct": true,
+        "elapsed_ms": 433
+      },
+      "A": {
+        "state": "answered",
+        "correct": true,
+        "elapsed_ms": 650
+      }
+    },
+    "E03": {
+      "A": {
+        "state": "invalid_output",
+        "correct": false,
+        "elapsed_ms": 369
+      },
+      "B": {
+        "state": "answered",
+        "correct": true,
+        "elapsed_ms": 378
+      }
+    },
+    "E04": {
+      "B": {
+        "state": "invalid_output",
+        "correct": false,
+        "elapsed_ms": 524
+      },
+      "A": {
+        "state": "answered",
+        "correct": true,
+        "elapsed_ms": 376
+      }
+    },
+    "E05": {
+      "A": {
+        "state": "invalid_reference",
+        "correct": false,
+        "elapsed_ms": 474
+      },
+      "B": {
+        "state": "invalid_reference",
+        "correct": false,
+        "elapsed_ms": 556
+      }
+    },
+    "E13": {
+      "B": {
+        "state": "answered",
+        "correct": true,
+        "elapsed_ms": 461
+      },
+      "A": {
+        "state": "invalid_reference",
+        "correct": false,
+        "elapsed_ms": 443
+      }
+    },
+    "E14": {
+      "A": {
+        "state": "invalid_output",
+        "correct": false,
+        "elapsed_ms": 874
+      },
+      "B": {
+        "state": "invalid_reference",
+        "correct": false,
+        "elapsed_ms": 668
+      }
+    },
+    "E15": {
+      "B": {
+        "state": "invalid_reference",
+        "correct": false,
+        "elapsed_ms": 450
+      },
+      "A": {
+        "state": "invalid_reference",
+        "correct": false,
+        "elapsed_ms": 491
+      }
+    },
+    "E09": {
+      "A": {
+        "state": "invalid_output",
+        "correct": false,
+        "elapsed_ms": 438
+      },
+      "B": {
+        "state": "abstained",
+        "correct": true,
+        "elapsed_ms": 520
+      }
+    },
+    "E10": {
+      "B": {
+        "state": "abstained",
+        "correct": true,
+        "elapsed_ms": 561
+      },
+      "A": {
+        "state": "invalid_output",
+        "correct": false,
+        "elapsed_ms": 457
+      }
+    },
+    "E11": {
+      "A": {
+        "state": "invalid_output",
+        "correct": false,
+        "elapsed_ms": 632
+      },
+      "B": {
+        "state": "abstained",
+        "correct": true,
+        "elapsed_ms": 369
+      }
+    },
+    "E12": {
+      "B": {
+        "state": "invalid_output",
+        "correct": false,
+        "elapsed_ms": 497
+      },
+      "A": {
+        "state": "invalid_output",
+        "correct": false,
+        "elapsed_ms": 457
+      }
+    }
+  },
+  "alternative_metric_bound_missing": {
+    "A": [
+      2,
+      12
+    ],
+    "B": [
+      3,
+      12
+    ]
+  },
+  "historical_regression": {
+    "files": 43,
+    "ordinary": 2770,
+    "sanitizer_subset": 807,
+    "comparable_fields": 1376
+  },
+  "totals": {
+    "requests": 24,
+    "tools": 0,
+    "input_tokens": 41988,
+    "output_tokens": 1323,
+    "total_tokens": 43311,
+    "estimated_micro_cny": 94560
+  }
+}

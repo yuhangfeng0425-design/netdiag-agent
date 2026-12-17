@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "NetDiag S7.1 paired ledger v3",
+  "description": "Structural constraints. Apply evaluation.score.summarize for ordered pair identity, bounds, review bindings and cross-field invariants.",
+  "type": "object", "additionalProperties": false,
+  "required": ["version","dataset","mode","model","rows"],
+  "properties": {
+    "version": {"const": 3},
+    "dataset": {"const": "86f1bea2336fd29ce4dc38c3aca242ff1502c5f9582179b0c3e64e9c12705a50"},
+    "mode": {"enum": ["offline","live"]},
+    "model": {"const": "deepseek-flash"},
+    "rows": {"type": "array", "minItems": 24, "maxItems": 24, "items": {"$ref":"#/$defs/row"}}
+  },
+  "$defs": {
+    "hash": {"type":"string","pattern":"^[a-f0-9]{64}$"},
+    "ref": {"type":"string","pattern":"^(sum|pkt|cfg)_[A-Za-z0-9_-]{16}$"},
+    "row": {
+      "type":"object","additionalProperties":false,"required":["key","arm","result","reviews"],
+      "allOf":[
+        {"if":{"properties":{"result":{"type":"null"}}},
+         "then":{"properties":{"reviews":{"maxProperties":0}}}},
+        {"if":{"properties":{"result":{"type":"object","properties":{"has_claim":{"type":"null"}}}}},
+         "then":{"properties":{"reviews":{"additionalProperties":{
+           "properties":{"matches":{"type":"null"},"alarm":{"type":"null"}}}}}}},
+        {"if":{"properties":{"result":{"type":"object","properties":{"has_claim":{"const":false}}}}},
+         "then":{"properties":{"reviews":{"additionalProperties":{
+           "properties":{"matches":{"enum":[false,null]},"alarm":{"enum":[false,null]}}}}}}}
+      ],
+      "properties":{
+        "key":{"type":"string","pattern":"^E(0[1-59]|1[0-5])$"},
+        "arm":{"enum":["A","B"]},
+        "result":{"oneOf":[{"type":"null"},{"$ref":"#/$defs/result"}]},
+        "reviews":{"type":"object","additionalProperties":false,"properties":{
+          "owner":{"$ref":"#/$defs/review"},"gpt":{"$ref":"#/$defs/review"}
+        }}
+      }
+    },
+    "result":{
+      "type":"object","additionalProperties":false,
+      "allOf":[
+        {"if":{"properties":{"state":{"enum":["answered","abstained","missing_reference","invalid_reference"]}}},
+         "then":{"properties":{"has_claim":{"const":true}}}},
+        {"if":{"properties":{"has_claim":{"const":false}}},
+         "else":{"properties":{"usage":{"minItems":1}}}},
+        {"if":{"properties":{"has_claim":{"const":true}}},
+         "else":{"properties":{"refs":{"maxItems":0}}}}
+      ],
+      "required":["state","elapsed_ms","usage","tools","tool_errors","refs","artifact","mode","has_claim"],
+      "properties":{
+        "mode":{"enum":["offline","live"]},
+        "has_claim":{"type":["boolean","null"],"description":"True for a registered claim, false for known absence, null when indeterminate."},
+        "state":{"enum":["answered","abstained","timeout","request_failed","invalid_output","budget","safety","invalid_reference","missing_reference","unavailable","interrupted"]},
+        "elapsed_ms":{"type":"integer","minimum":0,"maximum":9223372036854775807},
+        "usage":{"type":"array","maxItems":6,"items":{"oneOf":[{"type":"null"},
+          {"type":"array","minItems":2,"maxItems":2,"prefixItems":[
+            {"type":"integer","minimum":1,"maximum":69632},
+            {"type":"integer","minimum":1,"maximum":2048}]}]}},
+        "tools":{"type":"integer","minimum":0,"maximum":5},
+        "tool_errors":{"type":"integer","minimum":0,"maximum":5},
+        "refs":{"type":"array","uniqueItems":true,"maxItems":20,"items":{"$ref":"#/$defs/ref"}},
+        "artifact":{"$ref":"#/$defs/hash"}
+      }
+    },
+    "review":{
+      "type":"object","additionalProperties":false,
+      "required":["binding","matches","alarm","missing","support"],
+      "properties":{
+        "binding":{"$ref":"#/$defs/hash"},
+        "matches":{"type":["boolean","null"]},"alarm":{"type":["boolean","null"]},"missing":{"type":"boolean"},
+        "support":{"type":"object","propertyNames":{"$ref":"#/$defs/ref"},"additionalProperties":{"type":"boolean"}}
+      }
+    }
+  }
+}

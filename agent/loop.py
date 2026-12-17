@@ -93,6 +93,12 @@ def diagnose(session: DiagnosticSession, question: str,
              transport: provider.Transport | None = None, *, approved: bool = False,
              cap: int = CAP_MICRO_CNY) -> Record:
     """One bounded run. ``transport`` is the explicitly marked offline fake provider."""
+    return _diagnose(session, question, transport, approved, cap)
+
+
+def _diagnose(session: DiagnosticSession, question: str, transport: provider.Transport | None,
+              approved: bool, cap: int, *, arm: str | None = None, gate=None) -> Record:
+    """The paired harness supplies an accounting gate, never an evidence collection."""
     start = time.monotonic()
     audit = _audit("fake" if transport is not None else "live")
     history: list[Record] = []
@@ -107,6 +113,12 @@ def diagnose(session: DiagnosticSession, question: str,
         require(type(session) is DiagnosticSession, "session")
         provider.check_question(question, session=session)
         goal = provider.project_question(question)
+        initial = None
+        if arm is not None:
+            require(arm in ("A", "B") and gate is not None, "evaluation")
+            initial = provider._Initial(session)
+            results.extend(initial.documents())
+            published.update(ref for doc in results for ref in doc["evidence_ids"])
         if transport is None:
             require(approved, "approval_required")
             key = os.environ.get("DEEPSEEK_API_KEY", "")
@@ -116,13 +128,16 @@ def diagnose(session: DiagnosticSession, question: str,
             rounds += 1
             audit["rounds"] = rounds
             require(rounds <= MAX_ROUNDS, "round_limit")
-            final = rounds == MAX_ROUNDS
+            final = arm == "A" or rounds == MAX_ROUNDS
             left = TOTAL_SECONDS - (time.monotonic() - start)
             require(left > 0, "timeout")
-            body = provider.request(question, history, final)
+            body = (provider.request(question, history, final) if initial is None else
+                    provider.request(question, history, final, initial=initial))
             reserve = (len(body) + OVERHEAD_BYTES) * INPUT_RATE + MAX_OUTPUT_TOKENS * OUTPUT_RATE
             require(audit["estimated_micro_cny"] + reserve <= cap, "cost_budget")
             require(not key or key.encode("utf-8") not in body, "key_safety")
+            if initial is not None:
+                gate("request", body)
             audit["requests"] += 1
             audit["body_bytes"].append(len(body))
             audit["wire_sha256"].append(hashlib.sha256(body).hexdigest())
@@ -135,6 +150,9 @@ def diagnose(session: DiagnosticSession, question: str,
             item = provider.parse_reply(status, raw, audit, seen_responses)
             require(time.monotonic() - start < TOTAL_SECONDS, "timeout")
 
+            if initial is not None:
+                gate("response", (audit["model"], audit["usage"][-1],
+                                  item.get("type") == "function_call"))
             if item.get("type") == "function_call":
                 require(not final, "round_limit")
                 attempts += 1
@@ -182,6 +200,10 @@ def diagnose(session: DiagnosticSession, question: str,
                 continue
 
             text = provider.message_text(item)
+            if initial is not None:
+                gate("selection", text)
+                # Paired runs use the closed fact selector only, never the legacy prose path.
+                require("facts" in provider.strict_json(text), "report_fields")
             try:
                 validated, local, claimed = report.validate(text, frozenset(published), results,
                                                             session, goal)
